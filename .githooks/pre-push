@@ -1,0 +1,7 @@
+#!/bin/sh
+# git passes "<local ref> <local sha> <remote ref> <remote sha>" per pushed ref; a deleted ref has a zero sha
+shas=$(awk '$2 !~ /^0+$/ {print $2}')
+[ -n "$shas" ] || exit 0
+python=python
+python3 -c "" 2>/dev/null && python=python3
+exec "$python" scripts/privacy.py --commits $shas
