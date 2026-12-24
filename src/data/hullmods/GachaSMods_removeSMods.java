@@ -32,8 +32,15 @@ public class GachaSMods_removeSMods extends BaseHullMod {
     // yeah, yeah they only instantiate once per class blah blah blah
     // they're updated/cleared any time they're used anyways
     private final ArrayList<String> removedMods = new ArrayList<>(); // cleared every time upon confirm or cancel
-    private final ArrayList<String> originalSMods = new ArrayList<>(); // cleared every time upon confirm or cancel
-    private int numSP = -1; // constant per character, updated every time it's used
+    private static final ArrayList<String> originalSMods = new ArrayList<>(); // cleared every time upon confirm or cancel
+    private static boolean confirmed = false; // set when the refit screen saves the variant, cleared once handled
+
+    // called when the refit screen saves a variant. does nothing unless that variant has a pending removal
+    public static void confirmRemoval(ShipVariantAPI variant) {
+        if (!originalSMods.isEmpty() && variant.getSMods().contains(PLACEHOLDER_ID + "0")) {
+            confirmed = true;
+        }
+    }
 
     @Override
     public void applyEffectsAfterShipCreation(ShipAPI ship, String id) {
@@ -84,15 +91,13 @@ public class GachaSMods_removeSMods extends BaseHullMod {
         // main script that fires when the hullmod has been s-modded
         if (variant.getSMods().contains(spec.getId())) {
             // anti-save scum stuff
-            if (NO_SAVE_SCUMMING && !TRUE_RANDOM) {
+            if (NO_SAVE_SCUMMING) {
                 savedSeed = getSeed(ship, seedKey);
                 random = new Random(savedSeed);
                 //log.info("Loaded seed " + savedSeed);
             } else {
                 random = new Random();
             }
-            numSP = Global.getSector().getPlayerPerson().getStats().getStoryPoints();
-
             // dumb way to continue checks during confirmation screen, because otherwise the script stops when it's removed
             // also I don't make it a non-s-mod perma-mod because I copy-pasted from randomSMod
             variant.removePermaMod(spec.getId());
@@ -104,14 +109,13 @@ public class GachaSMods_removeSMods extends BaseHullMod {
             TreeSet<String> sModIds = new TreeSet<>(variant.getSMods());
             for (String sModId : sModIds) {
                 originalSMods.add(sModId);
-                adjustHullModForSModding(sModId, ship.getHullSize(), false, null);
                 if (!sModId.startsWith(MOD_ID)) { // need to not add placeholders into the sModRemovalPicker if repeated s-mod removal is done
                     sModRemovalPicker.add(sModId);
                 }
             }
 
             // need this so that you can actually confirm the s-mod process
-            adjustHullModForSModding(PLACEHOLDER_ID + "0", ship.getHullSize(), false, null);
+            unhideHullMod(Global.getSettings().getHullModSpec(PLACEHOLDER_ID + "0"));
             if (variant.hasHullMod(PLACEHOLDER_ID + "0")) {
                 variant.removeMod(PLACEHOLDER_ID + "0"); // do I need to do this? I think not but bleh
                 variant.removePermaMod(PLACEHOLDER_ID + "0"); // do I need to do this? I think not but bleh
@@ -136,11 +140,8 @@ public class GachaSMods_removeSMods extends BaseHullMod {
                 log.info("Removed " + pickId);
 
                 // we need to add [# removed s-mods] placeholders or else you can't press confirm
-                // hidden hullmods don't add to the counter so this shouldn't be necessary if we remove a hidden hullmod
-                if (!Global.getSettings().getHullModSpec(pickId).isHidden()) {
-                    adjustHullModForSModding(PLACEHOLDER_ID + i, ship.getHullSize(), false, null);
-                    variant.addPermaMod(PLACEHOLDER_ID + i, true);
-                }
+                unhideHullMod(Global.getSettings().getHullModSpec(PLACEHOLDER_ID + i));
+                variant.addPermaMod(PLACEHOLDER_ID + i, true);
             }
             // blocks the s-modding process, so you can't do it more than once
             spec.addTag(Tags.HULLMOD_NO_BUILD_IN);
@@ -154,8 +155,6 @@ public class GachaSMods_removeSMods extends BaseHullMod {
             if (variant.getNonBuiltInHullmods().contains(PLACEHOLDER_ID + "0")) {
                 log.info("Cancelled s-mod removal");
                 for (String originalSModId : originalSMods) {
-                    restoreHullMod(originalSModId);
-                    // for some reason restoreHullMod will un-smod hidden hullmods, so we have to re-smod every hullmod, not just the removed ones
                     variant.addPermaMod(originalSModId, true);
                     //log.info("Restored and re-added " + originalSModId);
                 }
@@ -177,14 +176,11 @@ public class GachaSMods_removeSMods extends BaseHullMod {
                 originalSMods.clear();
                 spec.getTags().remove(Tags.HULLMOD_NO_BUILD_IN);
             }
-            // check confirmation by number of story points
-            if (Global.getSector().getPlayerPerson().getStats().getStoryPoints() < numSP) {
+            // not checked by number of story points, since swapping s-mods costs credits instead
+            if (confirmed) {
                 log.info("Confirmed s-mod removal");
-                numSP = Global.getSector().getPlayerPerson().getStats().getStoryPoints();
+                confirmed = false;
 
-                for (String originalSModId : originalSMods) {
-                    restoreHullMod(originalSModId);
-                }
                 // it gets removed upon switching away to another ship, but will remain with any action that checks the variant
                 // (i.e. anything that isn't swapping to another ship or leaving the refit screen)
                 // it's very necessary to remove this mod for save compatibility, so we'll do our best
@@ -201,18 +197,6 @@ public class GachaSMods_removeSMods extends BaseHullMod {
                 // I don't actually know if this is necessary because changing the number of s-mods will change the picker and stuff but just in case
                 savedSeed = random.nextLong();
                 Global.getSector().getPersistentData().put(seedKey, savedSeed);
-            }
-            // check if there are hidden s-mods
-            int numHiddenSMods = variant.getSMods().size() - Misc.getCurrSpecialMods(variant);
-            for (String sModId : variant.getSMods()) {
-                if (sModId.startsWith(PLACEHOLDER_ID)) {
-                    numHiddenSMods--;
-                }
-            }
-            if (numHiddenSMods > 0) {
-                variant.addPermaMod(HIDDEN_FIX_ID, false);
-            } else {
-                variant.removePermaMod(HIDDEN_FIX_ID);
             }
         }
     }
@@ -254,14 +238,6 @@ public class GachaSMods_removeSMods extends BaseHullMod {
         int maxSModsToRemove = Math.max(minSModsToRemove, boundMinMaxSModsToRemove(MAX_REMOVED_SMODS));
         tooltip.addPara(getString("removeBetween"), PAD, Misc.getHighlightColor(),
                 Integer.toString(minSModsToRemove), Integer.toString(maxSModsToRemove));
-
-        if (!ONLY_NOT_HIDDEN_HULLMODS || TRUE_RANDOM) {
-            tooltip.addSectionHeading(getString("removeHiddenHeading"), Alignment.MID, PAD);
-            tooltip.addPara(getString("removeHiddenSPCost1") + getString("removeHiddenSPCost2"), PAD,
-                    Misc.getNegativeHighlightColor(), getString("removeHiddenSPCost1"));
-            tooltip.addPara(getString("removeHiddenDMods1") + getString("removeHiddenDMods2"), PAD,
-                    Misc.getHighlightColor(), getString("removeHiddenDMods1"));
-        }
     }
 
     // hard limits 'cuz setting it dynamically would be very annoying

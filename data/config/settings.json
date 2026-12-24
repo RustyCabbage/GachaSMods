@@ -10,12 +10,6 @@
 # Boolean. Default `true`.
 # If true, ships will roll the same s-mods and bonus xp every time until you've confirmed your choice.
 
-"GachaSMods_useOnlineBlacklist": true,
-# Boolean. Default `false`. BUT RECOMMENDED TO BE `true`.
-# If true, will also check the latest blacklist from the GitHub source:
-# https://raw.githubusercontent.com/RustyCabbage/GachaSMods/main/data/config/settings.json
-# Hence it would no longer be necessary to redownload the mod for blacklist updates.
-
 #############################
 ###### disable/enable features ##
 #############################
@@ -35,6 +29,13 @@
 # If true, allows regular s-modding but does not affect the two hullmods added by the mod.
 # Thus allows both randomized s-mods and standard s-modding, and removing s-mods (under default settings).
 
+"GachaSMods_randomizeSModSwaps": true,
+# Boolean. Default `true`.
+# Since 0.98.5a, s-mods can be changed for credits at your own colony with heavy industry.
+# If true, whatever hullmod you pick there is replaced with a random s-mod, rolled with the settings below.
+# If false, the hullmod you pick is the one you get.
+## Note: Has no effect if standard s-modding is allowed by either of the settings above.
+
 ##########################
 ###### random s-mod options ##
 ##########################
@@ -42,64 +43,36 @@
 # String. Default `CL`.
 ###  MODES:
 # `CL`: Classic - Hullmods are selected with uniform probability of selection.
-# `PR`: Proportional - Hullmods are selected with weight = 1/OP, with an adjustable increase for free/hidden hullmods.
-# `TG`: True Gacha - Hullmods are split into 4 categories (d-mods, cheap mods, standard mods, hidden mods), with each category being allocated an adjustable weight.
+# `PR`: Proportional - Hullmods are selected with weight = 1/OP, with an adjustable weight for free hullmods.
+# `TG`: True Gacha - Hullmods are split into 2 categories (cheap and standard), with each category being allocated an adjustable weight.
 ###
 # Must be spelt correctly, or you're stuck with Classic mode.
 # You can adjust the Proportional and True Gacha settings further down under 'selection mode options'
 
-"GachaSMods_trueRandomMode": false,
-# Boolean. Default `false`.
-# If true, it will be possible to roll (almost) any hullmod. Weights will still follow the selection mode chosen above.
-## Note: This supercedes the noSaveScumming, onlyXHullmods, and respectNoBuildIn settings and is equivalent to setting them to false.
-
 "GachaSMods_onlyKnownHullmods": false,
 # Boolean. Default `false`.
 # If true, will only roll hullmods known by the player.
-
-"GachaSMods_onlyNotHiddenHullmods": true,
-# Boolean. Default `true`.
-# If true, will only roll not-hidden hullmods (i.e. modular/learnable hullmods).
-# If false, you can roll any hidden mod, including d-mods.
-
-"GachaSMods_onlyApplicableHullmods": true,
-# Boolean. Default `true`.
-# If true, will only roll hullmods that are applicable on the ship (so no Safety Overrides for capital ships).
-# May have strange results with hidden hullmods.
-
-"GachaSMods_respectNoBuildIn": true,
-	# Boolean. Default `true`.
-	# If true, will not roll hullmods that have the no_build_in tag (e.g. Safety Overrides).
+# Either way, only hullmods the game itself would let you s-mod onto the ship can be rolled.
 
 	############################
 ###### selection mode options ##
 	############################
-	"GachaSMods_PR_incrForFreeOrHiddenMods": 20,
+	"GachaSMods_PR_incrForFreeMods": 20,
 	# Integer. Default `20`. Min `1`.
-	# In Proportional mode, for free or hidden hullmods, this value is added to their OP cost (adjusted for size: (1/2/3/5x)) to determine their weight.
-	# E.g. Flux Shunt on a capital ship has weight 1/(50+20*5) = 1/150 under default settings.
+	# In Proportional mode, hullmods that cost 0 OP are weighted as if they cost this much (adjusted for size: (1/2/3/5x)).
+	# E.g. a free hullmod on a capital ship has weight 1/(20*5) = 1/100 under default settings.
 
-	"GachaSMods_TG_costForRare2": 3,
+	"GachaSMods_TG_costForCheap": 3,
 	# Integer. Default `3`.
-	# In True Gacha mode, for a given non-dmod and non-hidden hullmod, if the OP cost <= this value (adjusted for size: (1/2/3/5x)), it is placed in RARE2, else RARE3.
+	# In True Gacha mode, a hullmod is cheap if its OP cost <= this value (adjusted for size: (1/2/3/5x)), else it is standard.
 
-	"GachaSMods_TG_rare1Mult": 52.5,
-	# Float. Default `52.5`.
-	# Multiplier for d-mods. Under vanilla & default settings, each d-mod has a 2.5% chance of selection.
+	"GachaSMods_TG_cheapMult": 62.5,
+	# Float. Default `62.5`.
+	# Weight of the cheap category. It is shared equally between all cheap hullmods.
 
-	"GachaSMods_TG_rare2Mult": 25,
-	# Float. Default `25`.
-	# Multiplier for cheap hullmods. Under vanilla & default settings, each cheap hullmod has a ~1.5% chance of selection.
-
-	"GachaSMods_TG_rare3Mult": 15,
-	# Float. Default `15`.
-	# Multiplier for standard cost hullmods. Under vanilla & default settings, each standard hullmod has a ~0.5% chance of selection.
-
-	"GachaSMods_TG_rare4Mult": 7.5,
-	# Float. Default `7.5`.
-	# Multiplier for hidden hullmods.
-	# Under vanilla & default settings, from my count, there are 6 bad, 3 neutral, and 18 good hidden hullmods (may vary depending on e.g. phase ship status).
-	# Hence, you have a 5% chance of getting a beneficial hullmod and a 1.67% chance of getting a bad hidden hullmod (each one has a 0.27% chance of selection).
+	"GachaSMods_TG_standardMult": 37.5,
+	# Float. Default `37.5`.
+	# Weight of the standard category. It is shared equally between all standard hullmods.
 
 	##########################
 ###### remove s-mod options ##
@@ -124,8 +97,6 @@
 	# If true, will prevent loading any hullmods in greylistedHullmods.json
 	# "greylistedHullmods.json" is a file with a list of hullmods others have suggested should be removed since they don't do anything but otherwise don't cause issues.
 	# I'll provide and update that list if you have suggestions, but I won't be curating it (unlike with the blacklist), hence this setting is off by default.
-	# If "GachaSMods_useOnlineBlacklist" is true, it will load the greylist from the GitHub source as well:
-	# https://raw.githubusercontent.com/RustyCabbage/GachaSMods/main/data/config/greylistedHullmods.json
 
 	# Tell me whenever you notice a modded hullmod that is either game breaking or causes crashes and I'll update the list.
 	# Alternatively, as a mod author you can either add this same array "GachaSMods_blacklistedHullmods" to your mod

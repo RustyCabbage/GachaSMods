@@ -5,13 +5,13 @@ import com.fs.starfarer.api.Global;
 import com.fs.starfarer.api.combat.BaseHullMod;
 import com.fs.starfarer.api.combat.ShipAPI;
 import com.fs.starfarer.api.combat.ShipVariantAPI;
-import com.fs.starfarer.api.impl.campaign.ids.HullMods;
 import com.fs.starfarer.api.impl.campaign.ids.Tags;
 import com.fs.starfarer.api.loading.HullModSpecAPI;
 import com.fs.starfarer.api.ui.Alignment;
 import com.fs.starfarer.api.ui.TooltipMakerAPI;
 import com.fs.starfarer.api.util.Misc;
 import com.fs.starfarer.api.util.WeightedRandomPicker;
+import data.scripts.GachaSMods_SwapListener;
 import org.apache.log4j.Logger;
 
 import java.awt.*;
@@ -21,7 +21,6 @@ import static data.scripts.GachaSMods_ModPlugin.*;
 import static data.scripts.GachaSMods_Utils.*;
 
 // todo if you roll a hullmod you've got equipped it will be guessable, lame
-// todo i think there's a ghost bug where a hidden hullmod wasn't being reset but I can't replicate so ignoring for now
 
 public class GachaSMods_randomSMod extends BaseHullMod {
 
@@ -29,7 +28,6 @@ public class GachaSMods_randomSMod extends BaseHullMod {
     // tags used to fix up hullmods I messed with
     private static final String
             SHOULD_BE_HIDDEN = MOD_ID + "_" + "shouldBeHidden",
-            SHOULD_BE_DMOD = MOD_ID + "_" + "shouldBeDMod",
             SHOULD_BE_HIDDEN_EVERYWHERE = MOD_ID + "_" + "shouldBeHiddenEverywhere";
     // used to randomize OP costs
     private static final int RANDOM_COST_MIN = 2, RANDOM_COST_MAX = 10; // (multiplied by 1/2/3/5 depending on ship size)
@@ -44,14 +42,39 @@ public class GachaSMods_randomSMod extends BaseHullMod {
             + "([0-9]$|[1-9][0-9]$|[1-9][0-9][0-9]$|[1-9][0-9][0-9][0-9])$";
     // externalized strings
     private final String
-            RANDOM_OVERRIDE = getString("randomOverride"), // "eurobeat"
             HULLMOD_CONFLICT = getString("gachaConflict"), // "Incompatible with "
             AT_S_MOD_LIMIT = getString("randomInapplicable"); // "Ship is at the built-in hullmod limit"
 
     // yeah, yeah they only instantiate once per class blah blah blah
     // they're updated/cleared any time they're used anyways
-    private final ArrayList<String> addedMods = new ArrayList<>(); // cleared every time upon confirm or cancel
-    private int numSP = -1; // constant per character, updated every time it's used // todo maybe I could put this in the utils/modplugin?
+    private static final ArrayList<String> addedMods = new ArrayList<>(); // cleared every time upon confirm or cancel
+    // rolled s-mods that were already installed as regular hullmods, so that cancelling leaves them on the ship
+    private static final ArrayList<String> alreadyInstalledMods = new ArrayList<>(); // cleared together with addedMods
+
+    // a random s-mod has been rolled, but neither confirmed nor cancelled yet
+    public static boolean isRollPending() {
+        return !addedMods.isEmpty();
+    }
+
+    public static boolean isPendingRoll(String hullModId) {
+        return addedMods.contains(hullModId);
+    }
+
+    // called when the refit screen saves a variant. does nothing unless that variant has the pending roll built in
+    public static void confirmRoll(String fleetMemberId, ShipVariantAPI variant) {
+        if (Collections.disjoint(variant.getSMods(), addedMods)) {
+            return;
+        }
+        log.info("S-modding confirmed");
+        for (String addedModId : addedMods) {
+            restoreHullMod(addedModId); // fix any changes made earlier
+        }
+        addedMods.clear();
+        alreadyInstalledMods.clear();
+        Map<String, Object> saveData = Global.getSector().getPersistentData();
+        saveData.put(SHOULD_LOAD_SEED + "_" + fleetMemberId, false);
+        saveData.put(SAVED_SEED + "_" + fleetMemberId, saveData.get(TEMP_SEED + "_" + fleetMemberId));
+    }
 
     @Override
     public void applyEffectsAfterShipCreation(ShipAPI ship, String id) {
@@ -96,7 +119,7 @@ public class GachaSMods_randomSMod extends BaseHullMod {
             // 2. s-modding one at a time has the same effect as s-modding everything at once
             // 3. s-modding is consistent when taking the hullmod on/off and stuff
             //    (so it can only update when in the process of s-modding so there's a bunch of ugly initialization stuff)
-            if (NO_SAVE_SCUMMING && !TRUE_RANDOM) {
+            if (NO_SAVE_SCUMMING) {
                 savedSeed = getSeed(ship, seedKey);
                 // replace temp seed with the saved seed if told to (i.e. just after a cancellation process), else continue the temp seed chain
                 shouldLoadSeed = (boolean) saveData.get(loadKey);
@@ -114,55 +137,28 @@ public class GachaSMods_randomSMod extends BaseHullMod {
             } else {
                 random = new Random(); // this shouldn't be necessary? but just in case
             }
-            numSP = Global.getSector().getPlayerPerson().getStats().getStoryPoints();
             // dumb way to continue checks during confirmation screen, because otherwise the script stops when it's removed
             // also I don't make it a non-s-mod perma-mod because then you can't s-mod multiple times in a row
             variant.removePermaMod(spec.getId());
             variant.addMod(spec.getId());
 
             // choose the hullmod to s-mod
-            String chosenSModId;
-            if (ship.getName().equalsIgnoreCase(RANDOM_OVERRIDE) || TRUE_RANDOM) {
-                //log.info("Using true random picker");
-                random = new Random();
-                WeightedRandomPicker<String> picker = populatePicker(SELECTION_MODE, random, ship,
-                        false, false, false, false);
-                /* for debugging
-                for (String item : picker.getItems()) {
-                    log.info(item + ": " + picker.getWeight(item));
-                }
-                */
-                chosenSModId = picker.pick(random);
-            } else {
-                WeightedRandomPicker<String> picker = populatePicker(SELECTION_MODE, random, ship,
-                        ONLY_KNOWN_HULLMODS,
-                        ONLY_NOT_HIDDEN_HULLMODS,
-                        ONLY_APPLICABLE_HULLMODS,
-                        RESPECT_NO_BUILD_IN);
-                chosenSModId = picker.pick(random);
-                /* for debugging
-                for (String item : picker.getItems()) {
-                    log.info(item + ": " + picker.getWeight(item));
-                }
-                 */
-            }
+            String chosenSModId = populatePicker(SELECTION_MODE, random, ship).pick(random);
             log.info("Picked " + chosenSModId);
-            // if nothing is available for some reason...
-            if (chosenSModId == null) {
-                //return;
-                chosenSModId = HullMods.DEFECTIVE_MANUFACTORY; // this being the error hullmod mildly amuses me
+            // null if nothing is available, in which case nothing is built in
+            if (chosenSModId != null) {
+                // randomizes the cost, so you can't predict the hullmod based on the xp cost
+                randomizeOPCost(Global.getSettings().getHullModSpec(chosenSModId), ship.getHullSize(), random);
+
+                if (variant.hasHullMod(chosenSModId)) {
+                    alreadyInstalledMods.add(chosenSModId);
+                }
+                variant.removeMod(chosenSModId);
+                variant.addPermaMod(chosenSModId, true);
+
+                // add to a list of mods to fix up after confirming/cancelling the s-mod process
+                addedMods.add(chosenSModId);
             }
-            // need to do some clean up beforehand if the hullmod is a hidden mod or a d-mod
-            // also randomizes the cost, so you can't predict the hullmod based on the xp cost
-            adjustHullModForSModding(chosenSModId, ship.getHullSize(), true, random);
-
-            variant.removeMod(chosenSModId);
-            variant.addPermaMod(chosenSModId, true);
-            // don't do this because then they don't count as s-mods which means they don't cost story points
-            // variant.addPermaMod(chosenSModId, !(chosenSModSpec.hasTag(Tags.HULLMOD_DMOD) || chosenSModSpec.hasTag(SHOULD_BE_DMOD)));
-
-            // add to a list of mods to fix up after confirming/cancelling the s-mod process
-            addedMods.add(chosenSModId);
         }
 
         // will usually do nothing, exceptions being when it has been s-modded / s-modding has been cancelled
@@ -174,46 +170,24 @@ public class GachaSMods_randomSMod extends BaseHullMod {
             if (!Collections.disjoint(variant.getNonBuiltInHullmods(), addedMods)) {
                 log.info("S-modding cancelled");
                 for (String addedModId : addedMods) {
-                    if (variant.getNonBuiltInHullmods().contains(addedModId)) {
-                        variant.removeMod(addedModId); // todo: not sure if I need this
-                        //log.info("removed not-s-modded mod " + addedModId);
+                    if (!alreadyInstalledMods.contains(addedModId)) {
+                        variant.removeMod(addedModId);
                     }
                     restoreHullMod(addedModId); // fix any changes made earlier
                 }
                 addedMods.clear();
+                alreadyInstalledMods.clear();
                 saveData.put(loadKey, true); // load back the old seed on next attempt
                 //variant.removeMod(spec.getId()); // kind of annoying to have to re-add repeatedly
             }
-            // need a way to clear the addedMods list when you confirm. to do so we check that story points were spent on s-modding
-            if (Global.getSector().getPlayerPerson().getStats().getStoryPoints() < numSP) {
-                log.info("S-modding confirmed");
-                numSP = Global.getSector().getPlayerPerson().getStats().getStoryPoints();
-                for (String addedModId : addedMods) {
-                    restoreHullMod(addedModId); // as above, so below - fixing up changes made
-                }
-                addedMods.clear();
-                saveData.put(loadKey, false);
-                saveData.put(seedKey, tempSeed);
-                //log.info("Saved seed " + tempSeed);
-                // for some reason this doesn't work - gets re-added some point after this step,
-                // and I can't find any way of removing it, like what the heck. RIP
-                // update: it gets removed upon switching away to another ship, but will remain with any action that checks the variant
-                // (i.e. anything that isn't swapping to another ship or leaving the refit screen)
-                // the inconsistency is probably more annoying than just leaving the hullmod there, so commented out it is
-                // variant.removeMod(spec.getId());
-            }
-            // check if there are hidden s-mods
-            int numHiddenSMods = variant.getSMods().size() - Misc.getCurrSpecialMods(variant);
-            for (String sModId : variant.getSMods()) {
-                if (sModId.startsWith(PLACEHOLDER_ID)) {
-                    numHiddenSMods--;
-                }
-            }
-            if (numHiddenSMods > 0) {
-                variant.addPermaMod(HIDDEN_FIX_ID, false);
-            } else {
-                variant.removePermaMod(HIDDEN_FIX_ID);
-            }
+            // confirming is handled by confirmRoll(), called by GachaSMods_SwapListener when the refit screen saves the variant
+            // (used to check that story points were spent, but swapping s-mods costs credits instead)
+            // for some reason this doesn't work - gets re-added some point after this step,
+            // and I can't find any way of removing it, like what the heck. RIP
+            // update: it gets removed upon switching away to another ship, but will remain with any action that checks the variant
+            // (i.e. anything that isn't swapping to another ship or leaving the refit screen)
+            // the inconsistency is probably more annoying than just leaving the hullmod there, so commented out it is
+            // variant.removeMod(spec.getId());
         }
     }
 
@@ -247,7 +221,7 @@ public class GachaSMods_randomSMod extends BaseHullMod {
             tooltip.addPara(getString("attemptingToLoad"), PAD, Misc.getNegativeHighlightColor(), attemptingToLoad);
         }
         String headingText, descriptionText;
-        String RARE1_PROB = null, RARE2_PROB = null, RARE3_PROB = null, RARE4_PROB = null;
+        String CHEAP_PROB = null, STANDARD_PROB = null;
         switch (SELECTION_MODE) {
             case PROPORTIONAL_CODE:
                 headingText = getString("randomPRMode"); // "PROPORTIONAL MODE"
@@ -255,15 +229,10 @@ public class GachaSMods_randomSMod extends BaseHullMod {
                 break;
             case TRUE_GACHA_CODE:
                 headingText = getString("randomTGMode"); // "TRUE GACHA MODE"
-                float SUM = (!ONLY_NOT_HIDDEN_HULLMODS || TRUE_RANDOM)
-                        ? TG_RARE1_MULT + TG_RARE2_MULT + TG_RARE3_MULT + TG_RARE4_MULT : TG_RARE2_MULT + TG_RARE3_MULT;
-                RARE1_PROB = String.format("%.1f", TG_RARE1_MULT / SUM * 100) + "%";
-                RARE2_PROB = String.format("%.1f", TG_RARE2_MULT / SUM * 100) + "%";
-                RARE3_PROB = String.format("%.1f", TG_RARE3_MULT / SUM * 100) + "%";
-                RARE4_PROB = String.format("%.1f", TG_RARE4_MULT / SUM * 100) + "%";
+                float SUM = TG_CHEAP_MULT + TG_STANDARD_MULT;
+                CHEAP_PROB = String.format("%.1f", TG_CHEAP_MULT / SUM * 100) + "%";
+                STANDARD_PROB = String.format("%.1f", TG_STANDARD_MULT / SUM * 100) + "%";
                 descriptionText = getString("randomTGDesc");
-                // "Hullmods are split into 4 categories (d-mods, cheap mods, standard mods, hidden mods).
-                // After a category is selected, a hullmod within that category is selected with uniform probability of selection."
                 break;
             default: // case CL
                 headingText = getString("randomCLMode"); // "CLASSIC MODE"
@@ -271,14 +240,8 @@ public class GachaSMods_randomSMod extends BaseHullMod {
         }
         tooltip.addSectionHeading(headingText, Alignment.MID, PAD);
         if (SELECTION_MODE.equals(TRUE_GACHA_CODE)) {
-            if (!ONLY_NOT_HIDDEN_HULLMODS || TRUE_RANDOM) {
-                tooltip.addPara(getString("randomTGRare1Rate") + "%s", PAD, Misc.getHighlightColor(), RARE1_PROB); // "• D-Mod Rate: "
-            }
-            tooltip.addPara(getString("randomTGRare2Rate") + "%s", PAD, Misc.getHighlightColor(), RARE2_PROB); // "• Cheap Hullmod Rate: "
-            tooltip.addPara(getString("randomTGRare3Rate") + "%s", PAD, Misc.getHighlightColor(), RARE3_PROB); // "• Standard Hullmod Rate: "
-            if (!ONLY_NOT_HIDDEN_HULLMODS || TRUE_RANDOM) {
-                tooltip.addPara(getString("randomTGRare4Rate") + "%s", PAD, Misc.getHighlightColor(), RARE4_PROB); // "• Hidden Hullmod Rate: "
-            }
+            tooltip.addPara(getString("randomTGCheapRate") + "%s", PAD, Misc.getHighlightColor(), CHEAP_PROB); // "• Cheap Hullmod Rate: "
+            tooltip.addPara(getString("randomTGStandardRate") + "%s", PAD, Misc.getHighlightColor(), STANDARD_PROB); // "• Standard Hullmod Rate: "
         }
         tooltip.addPara(descriptionText, PAD);
     }
@@ -305,63 +268,49 @@ public class GachaSMods_randomSMod extends BaseHullMod {
         return seed;
     }
 
-    // basically if you add a hidden or d-mod the game doesn't know how to remove it in the confirmation screen, so we're fixing that
-    public static void adjustHullModForSModding(HullModSpecAPI hullModSpec, ShipAPI.HullSize hullSize, boolean adjustOPCost, Random random) {
-        // do this or else it auto adds the s-mod without checking for story point usage
-        // similar story for d-mods
+    // the {Remove S-Mod} placeholders are hidden, and the confirmation screen can't handle hidden hullmods, so unhide them for a bit
+    public static void unhideHullMod(HullModSpecAPI hullModSpec) {
         if (hullModSpec.isHidden()) {
             hullModSpec.setHidden(false);
             hullModSpec.addTag(SHOULD_BE_HIDDEN);
-            //log.info("setting hidden to false for " + hullModSpec.getId());
         }
         if (hullModSpec.isHiddenEverywhere()) {
             hullModSpec.setHiddenEverywhere(false);
             hullModSpec.addTag(SHOULD_BE_HIDDEN_EVERYWHERE);
         }
-        if (hullModSpec.hasTag(Tags.HULLMOD_DMOD)) {
-            hullModSpec.getTags().remove(Tags.HULLMOD_DMOD);
-            hullModSpec.addTag(SHOULD_BE_DMOD);
-            //log.info("removing dmod tag from " + hullModSpec.getId());
-        }
-        if (adjustOPCost) {
-            // randomizes OP cost so that you can't predict the hullmod based on xp gain
-            // adds a tag so that we can remember the original cost
-            if (random == null) {
-                random = new Random();
-            }
-            // random number between 2 (ATG/Expanded Mags) to 10 (ECM/Nav Relay for FFs)
-            // if you get Command Center or SO, lucky you!
-            int newOPCost = (RANDOM_COST_MIN + random.nextInt(RANDOM_COST_MAX + 1 - RANDOM_COST_MIN));
-            //log.info(newOPCost);
-            switch (hullSize) {
-                case FRIGATE:
-                    hullModSpec.addTag(MOD_ID + "_" + FRIGATE_CODE + "_" + hullModSpec.getFrigateCost());
-                    hullModSpec.setFrigateCost(newOPCost);
-                    break;
-                case DESTROYER:
-                    hullModSpec.addTag(MOD_ID + "_" + DESTROYER_CODE + "_" + hullModSpec.getDestroyerCost());
-                    hullModSpec.setDestroyerCost(2 * newOPCost);
-                    break;
-                case CRUISER:
-                    hullModSpec.addTag(MOD_ID + "_" + CRUISER_CODE + "_" + hullModSpec.getCruiserCost());
-                    hullModSpec.setCruiserCost(3 * newOPCost);
-                    break;
-                case CAPITAL_SHIP:
-                    hullModSpec.addTag(MOD_ID + "_" + CAPITAL_SHIP_CODE + "_" + hullModSpec.getCapitalCost());
-                    hullModSpec.setCapitalCost(5 * newOPCost);
-                    break;
-                case DEFAULT:
-                    log.error("Something broke: adjusting OP Cost for hull size " + hullSize);
-                    break; // do nothing
-            }
+    }
+
+    // randomizes OP cost so that you can't predict the hullmod based on xp gain
+    // adds a tag so that we can remember the original cost
+    private static void randomizeOPCost(HullModSpecAPI hullModSpec, ShipAPI.HullSize hullSize, Random random) {
+        // random number between 2 (ATG/Expanded Mags) to 10 (ECM/Nav Relay for FFs)
+        // if you get Command Center or SO, lucky you!
+        int newOPCost = (RANDOM_COST_MIN + random.nextInt(RANDOM_COST_MAX + 1 - RANDOM_COST_MIN));
+        //log.info(newOPCost);
+        switch (hullSize) {
+            case FRIGATE:
+                hullModSpec.addTag(MOD_ID + "_" + FRIGATE_CODE + "_" + hullModSpec.getFrigateCost());
+                hullModSpec.setFrigateCost(newOPCost);
+                break;
+            case DESTROYER:
+                hullModSpec.addTag(MOD_ID + "_" + DESTROYER_CODE + "_" + hullModSpec.getDestroyerCost());
+                hullModSpec.setDestroyerCost(2 * newOPCost);
+                break;
+            case CRUISER:
+                hullModSpec.addTag(MOD_ID + "_" + CRUISER_CODE + "_" + hullModSpec.getCruiserCost());
+                hullModSpec.setCruiserCost(3 * newOPCost);
+                break;
+            case CAPITAL_SHIP:
+                hullModSpec.addTag(MOD_ID + "_" + CAPITAL_SHIP_CODE + "_" + hullModSpec.getCapitalCost());
+                hullModSpec.setCapitalCost(5 * newOPCost);
+                break;
+            case DEFAULT:
+                log.error("Something broke: adjusting OP Cost for hull size " + hullSize);
+                break; // do nothing
         }
     }
 
-    public static void adjustHullModForSModding(String hullModId, ShipAPI.HullSize hullSize, boolean adjustOPCost, Random random) {
-        adjustHullModForSModding(Global.getSettings().getHullModSpec(hullModId), hullSize, adjustOPCost, random);
-    }
-
-    // fix all the stuff we broke in the previous method
+    // fix all the stuff we broke in the previous methods
     public static void restoreHullMod(HullModSpecAPI hullModSpec) {
         // fix Hidden
         if (hullModSpec.hasTag(SHOULD_BE_HIDDEN)) {
@@ -372,11 +321,6 @@ public class GachaSMods_randomSMod extends BaseHullMod {
         if (hullModSpec.hasTag(SHOULD_BE_HIDDEN_EVERYWHERE)) {
             hullModSpec.setHiddenEverywhere(true);
             hullModSpec.getTags().remove(SHOULD_BE_HIDDEN_EVERYWHERE);
-        }
-        // fix dmod tag
-        if (hullModSpec.hasTag(SHOULD_BE_DMOD)) {
-            hullModSpec.addTag(Tags.HULLMOD_DMOD);
-            hullModSpec.getTags().remove(SHOULD_BE_DMOD);
         }
         // fix OP costs
         String opCostTag = null;
@@ -427,228 +371,89 @@ public class GachaSMods_randomSMod extends BaseHullMod {
         return otherMods;
     }
 
-    // todo: swap order so that for (String hullModId : validHullModIds) { ... } only happens once
-    public static WeightedRandomPicker<String> populatePicker(String mode, Random random, ShipAPI ship, boolean onlyKnownHullmods,
-                                                              boolean onlyNotHiddenHullmods, boolean onlyApplicableHullmods, boolean respectNoBuildIn) {
+    public static WeightedRandomPicker<String> populatePicker(String mode, Random random, ShipAPI ship) {
         ShipAPI.HullSize hullSize = ship.getHullSize();
-        ArrayList<String> validHullModIds = getValidHullMods(ship, onlyKnownHullmods, onlyNotHiddenHullmods, onlyApplicableHullmods, respectNoBuildIn);
+        ArrayList<String> validHullModIds = getValidHullMods(ship);
         WeightedRandomPicker<String> picker = (random != null) ? new WeightedRandomPicker<String>(random) : new WeightedRandomPicker<String>();
         switch (mode) {
             case PROPORTIONAL_CODE:
                 // PROPORTIONAL
-                // Assigns weight of 1/OP, 1/(20*size) if 0 cost, 1/(OP+20*size) if hidden
-                // e.g. Flux Shunt on a capital ship has weight 1/(50+20*5) = 1/150
-                int INCR_FOR_FREE_OR_HIDDEN_MODS = Math.max(1, PR_INCR_FOR_FREE_OR_HIDDEN_MODS);
+                // Assigns weight of 1/OP, 1/(20*size) if 0 cost
+                int INCR_FOR_FREE_MODS = Math.max(1, PR_INCR_FOR_FREE_MODS);
                 for (String hullModId : validHullModIds) {
-                    HullModSpecAPI hullModSpec = Global.getSettings().getHullModSpec(hullModId);
-                    int opCost = 1;
-                    switch (hullSize) {
-                        case FRIGATE:
-                            opCost = hullModSpec.getFrigateCost();
-                            if (opCost < 1 || hullModSpec.isHidden()) {
-                                opCost = Math.max(INCR_FOR_FREE_OR_HIDDEN_MODS, opCost + INCR_FOR_FREE_OR_HIDDEN_MODS); // in case of bad fractional value
-                            }
-                            break;
-                        case DESTROYER:
-                            opCost = hullModSpec.getDestroyerCost();
-                            if (opCost < 1 || hullModSpec.isHidden()) {
-                                opCost = Math.max(2 * INCR_FOR_FREE_OR_HIDDEN_MODS, opCost + 2 * INCR_FOR_FREE_OR_HIDDEN_MODS); // in case of bad fractional value
-                            }
-                            break;
-                        case CRUISER:
-                            opCost = hullModSpec.getCruiserCost();
-                            if (opCost < 1 || hullModSpec.isHidden()) {
-                                opCost = Math.max(3 * INCR_FOR_FREE_OR_HIDDEN_MODS, opCost + 3 * INCR_FOR_FREE_OR_HIDDEN_MODS); // in case of bad fractional value
-                            }
-                            break;
-                        case CAPITAL_SHIP:
-                            opCost = hullModSpec.getCapitalCost();
-                            if (opCost < 1 || hullModSpec.isHidden()) {
-                                opCost = Math.max(5 * INCR_FOR_FREE_OR_HIDDEN_MODS, opCost + 5 * INCR_FOR_FREE_OR_HIDDEN_MODS); // in case of bad fractional value
-                            }
-                            break;
-                        default:
-                            log.error("Something broke: PR OP Cost for hull size " + hullSize);
-                            break;
+                    int opCost = Global.getSettings().getHullModSpec(hullModId).getCostFor(hullSize);
+                    if (opCost < 1) {
+                        opCost = INCR_FOR_FREE_MODS * getSizeMult(hullSize);
                     }
-
-                    float weight = 1.0f / opCost;
-                    weight *= getWeightMultiplier(hullModSpec);
-                    picker.add(hullModId, weight);
+                    picker.add(hullModId, 1.0f / opCost);
                 }
                 break;
             case TRUE_GACHA_CODE:
                 // TRUE GACHA
-                // Assigns weight according to class: dmod (52.5%), cheap(<=3*size OP) (25%), standard (15%), hidden (7.5%)
-                // From my count, in vanilla there are ~21/17/30/27 of each category (for frigates, number changes slightly depending on hull size)
-                // So each dmod has a 2.5% chance of being selected, each cheap has ~1.5% chance, standard has 0.5% chance, hidden has 0.27%
-                // From my count, there are 6 bad hidden, 3 neutral hidden, 18 good hidden, (may vary depending on e.g. phase ship status)
-                // So you have a 5% chance of getting a beneficial hidden hullmod and a 1.67% chance of getting a bad hidden hullmod
-                HashMap<String, Integer> hullModRarityMap = new HashMap<>();
-                int numRare1 = 0; // dmods
-                int numRare2 = 0; // cheap
-                int numRare3 = 0; // standard
-                int numRare4 = 0; // hidden
+                // Assigns weight according to class: cheap (<=3*size OP) (62.5%), standard (37.5%)
+                ArrayList<String> cheap = new ArrayList<>(), standard = new ArrayList<>();
                 for (String hullModId : validHullModIds) {
-                    HullModSpecAPI hullModSpec = Global.getSettings().getHullModSpec(hullModId);
-                    if (hullModSpec.hasTag(Tags.HULLMOD_DMOD)) {
-                        numRare1++;
-                        hullModRarityMap.put(hullModId, 1);
-                    } else if (hullModSpec.isHidden()) {
-                        numRare4++;
-                        hullModRarityMap.put(hullModId, 4);
+                    int opCost = Global.getSettings().getHullModSpec(hullModId).getCostFor(hullSize);
+                    if (opCost <= TG_COST_FOR_CHEAP * getSizeMult(hullSize)) {
+                        cheap.add(hullModId);
                     } else {
-                        int COST_FOR_RARE2 = TG_COST_FOR_RARE2;
-                        int opCost;
-                        switch (hullSize) {
-                            case FRIGATE:
-                                opCost = hullModSpec.getFrigateCost();
-                                if (opCost <= COST_FOR_RARE2) {
-                                    numRare2++;
-                                    hullModRarityMap.put(hullModId, 2);
-                                } else {
-                                    numRare3++;
-                                    hullModRarityMap.put(hullModId, 3);
-                                }
-                                break;
-                            case DESTROYER:
-                                opCost = hullModSpec.getDestroyerCost();
-                                if (opCost <= 2 * COST_FOR_RARE2) {
-                                    numRare2++;
-                                    hullModRarityMap.put(hullModId, 2);
-                                } else {
-                                    numRare3++;
-                                    hullModRarityMap.put(hullModId, 3);
-                                }
-                                break;
-                            case CRUISER:
-                                opCost = hullModSpec.getCruiserCost();
-                                if (opCost <= 3 * COST_FOR_RARE2) {
-                                    numRare2++;
-                                    hullModRarityMap.put(hullModId, 2);
-                                } else {
-                                    numRare3++;
-                                    hullModRarityMap.put(hullModId, 3);
-                                }
-                                break;
-                            case CAPITAL_SHIP:
-                                opCost = hullModSpec.getCapitalCost();
-                                if (opCost <= 5 * COST_FOR_RARE2) {
-                                    numRare2++;
-                                    hullModRarityMap.put(hullModId, 2);
-                                } else {
-                                    numRare3++;
-                                    hullModRarityMap.put(hullModId, 3);
-                                }
-                                break;
-                            default:
-                                log.error("Something broke: TG OP Cost for hull size " + hullSize);
-                                break;
-                        }
+                        standard.add(hullModId);
                     }
                 }
-                for (Map.Entry<String, Integer> hullModRarityMapEntry : hullModRarityMap.entrySet()) {
-                    String hullModId = hullModRarityMapEntry.getKey();
-                    HullModSpecAPI hullModSpec = Global.getSettings().getHullModSpec(hullModId);
-                    float weight = 0;
-                    switch (hullModRarityMapEntry.getValue()) {
-                        case 1:
-                            weight = TG_RARE1_MULT / Math.max(numRare1, 1);
-                            break;
-                        case 2:
-                            weight = TG_RARE2_MULT / Math.max(numRare2, 1);
-                            break;
-                        case 3:
-                            weight = TG_RARE3_MULT / Math.max(numRare3, 1);
-                            break;
-                        case 4:
-                            weight = TG_RARE4_MULT / Math.max(numRare4, 1);
-                            break;
-                        default:
-                            log.error("Something broke: hullModRarityMapEntry.getValue()");
-                            break;
-                    }
-                    weight *= getWeightMultiplier(hullModSpec);
-                    picker.add(hullModRarityMapEntry.getKey(), weight);
+                for (String hullModId : cheap) {
+                    picker.add(hullModId, TG_CHEAP_MULT / cheap.size());
+                }
+                for (String hullModId : standard) {
+                    picker.add(hullModId, TG_STANDARD_MULT / standard.size());
                 }
                 break;
             default: // case "CL"
                 for (String hullModId : validHullModIds) {
-                    HullModSpecAPI hullModSpec = Global.getSettings().getHullModSpec(hullModId);
-                    float weight = 1f;
-                    weight *= getWeightMultiplier(hullModSpec);
-                    picker.add(hullModId, weight);
+                    picker.add(hullModId, 1f);
                 }
         }
         return picker;
     }
 
-    public static ArrayList<String> getValidHullMods(ShipAPI ship, boolean onlyKnownHullmods, boolean onlyNotHiddenHullmods,
-                                                     boolean onlyApplicableHullmods, boolean respectNoBuildIn) {
-        ShipVariantAPI variant = ship.getVariant();
-        ArrayList<String> validHullModIds = new ArrayList<>();
-        if (onlyKnownHullmods && Global.getCurrentState() == GameState.CAMPAIGN) { // playerFaction.getKnownHullMods() NPEs if done outside campaign
-            for (String hullModId : Global.getSector().getPlayerFaction().getKnownHullMods()) {
-                HullModSpecAPI hullModSpec = Global.getSettings().getHullModSpec(hullModId);
-                // skip if:
-                if (variant.getPermaMods().contains(hullModId) // built into the variant
-                        || variant.getHullSpec().getBuiltInMods().contains(hullModId) // built into the hull
-                        || hullModSpec.isHiddenEverywhere() // you can't tell when you have it, so it causes problems
-                        || hullModId.startsWith(MOD_ID) // part of the mod
+    private static int getSizeMult(ShipAPI.HullSize hullSize) {
+        switch (hullSize) {
+            case DESTROYER:
+                return 2;
+            case CRUISER:
+                return 3;
+            case CAPITAL_SHIP:
+                return 5;
+            default:
+                return 1;
+        }
+    }
 
-                        || (onlyNotHiddenHullmods && hullModSpec.isHidden()) // not hidden and setting enabled
-                        || (respectNoBuildIn && hullModSpec.hasTag(RESPECT_NO_BUILD_IN_SETTING))
-                        || BLACKLISTED_HULLMODS.contains(hullModId) // blacklisted
-                ) {
-                    continue;
-                }
-                // done after because of potential crashes
-                if (onlyApplicableHullmods && !hullModSpec.getEffect().isApplicableToShip(ship)) {
-                    continue; // not applicable for ship and setting enabled)
-                }
-                validHullModIds.add(hullModId);
-                //log.info(hullModId + " added to picker");
+    // only the hullmods the game itself would let you s-mod onto this ship
+    public static ArrayList<String> getValidHullMods(ShipAPI ship) {
+        ShipVariantAPI variant = ship.getVariant();
+        // playerFaction.getKnownHullMods() NPEs if done outside campaign
+        boolean onlyKnown = ONLY_KNOWN_HULLMODS && Global.getCurrentState() == GameState.CAMPAIGN;
+        ArrayList<String> validHullModIds = new ArrayList<>();
+        for (HullModSpecAPI hullModSpec : Global.getSettings().getAllHullModSpecs()) {
+            String hullModId = hullModSpec.getId();
+            // skip if:
+            if (variant.getPermaMods().contains(hullModId) // built into the variant
+                    || variant.getHullSpec().getBuiltInMods().contains(hullModId) // built into the hull
+                    || hullModId.startsWith(MOD_ID) // part of the mod
+                    || hullModSpec.isHidden()
+                    || hullModSpec.isHiddenEverywhere()
+                    || hullModSpec.hasTag(Tags.HULLMOD_DMOD)
+                    || hullModSpec.hasTag(ORIGINAL_NO_BUILD_IN) // can't be built in, e.g. Safety Overrides
+                    || (onlyKnown && !Global.getSector().getPlayerFaction().knowsHullMod(hullModId))
+                    || BLACKLISTED_HULLMODS.contains(hullModId) // blacklisted
+                    || GachaSMods_SwapListener.SWAPPED_OUT.contains(hullModId) // being swapped out
+                    || !hullModSpec.getEffect().isApplicableToShip(ship) // done last because of potential crashes
+            ) {
+                continue;
             }
-        } else {
-            for (HullModSpecAPI hullModSpec : Global.getSettings().getAllHullModSpecs()) {
-                String hullModId = hullModSpec.getId();
-                // skip if:
-                if (variant.getPermaMods().contains(hullModId) // built into the variant
-                        || variant.getHullSpec().getBuiltInMods().contains(hullModId) // built into the hull
-                        || hullModSpec.isHiddenEverywhere() // you can't tell when you have it, so it causes problems
-                        || hullModId.startsWith(MOD_ID) // part of the mod
-                        || (onlyNotHiddenHullmods && hullModSpec.isHidden()) // not hidden and setting enabled
-                        || (respectNoBuildIn && hullModSpec.hasTag(RESPECT_NO_BUILD_IN_SETTING))
-                        || BLACKLISTED_HULLMODS.contains(hullModId) // blacklisted
-                ) {
-                    continue;
-                }
-                // done after because of potential crashes
-                if (onlyApplicableHullmods && !hullModSpec.getEffect().isApplicableToShip(ship)) {
-                    continue; // not applicable for ship and setting enabled)
-                }
-                validHullModIds.add(hullModId);
-                //log.info(hullModId + " added to picker");
-            }
+            validHullModIds.add(hullModId);
         }
         log.info("Valid hull mods: " + validHullModIds);
         return validHullModIds;
-    }
-
-    private static float getWeightMultiplier(HullModSpecAPI hullModSpec) {
-        // custom weight mults, thanks Mayu!
-        float mult = 1f;
-        if (CUSTOM_WEIGHTS_MAP.containsKey(hullModSpec.getEffectClass())) {
-            mult = CUSTOM_WEIGHTS_MAP.get(hullModSpec.getEffectClass());
-        } else if (hullModSpec.getEffectClass().startsWith(SPECIAL_UPGRADES_CLASS_PREFIX)) {
-            mult = 0.001f; // no cheating
-            log.info("----------------------------------");
-            log.info("unregistered rare hullmod detected");
-            log.info(hullModSpec.getEffectClass());
-            log.info("not found in");
-            log.info(CUSTOM_WEIGHTS_MAP);
-            log.info("----------------------------------");
-        }
-        return mult;
     }
 }
