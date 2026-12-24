@@ -7,7 +7,7 @@ Fixes all design issues with s-modding, 92% guaranteed. Ü
   1. {Random S-Mod}: When built into the ship, adds a random hullmod as an s-mod. No effect otherwise.
   2. {Remove S-Mod}: When built into the ship, removes a random number of s-mods (default up to 3; configurable). Story points are not refunded. No effect otherwise.
 - Blocks building in all other hullmods by default (configurable). So if you want s-mods, they have to be randomized.
-- Only rolls hullmods the game would normally let you s-mod onto that ship, whether or not you have learned them (configurable).
+- Only rolls hullmods the game would normally let you s-mod onto that ship, whether or not you have learned them (configurable). Hullmods that use up a special item are left out.
 - Three possible selection modes:
   1. Classic: Hullmods are selected with uniform probability of selection.
   2. Proportional: Hullmods are selected with weight = 1/OP, with an adjustable weight for free hullmods.

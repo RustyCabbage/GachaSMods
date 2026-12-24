@@ -165,18 +165,20 @@ public class GachaSMods_randomSMod extends BaseHullMod {
         // had to be done because the confirmation screen also fires this script
         // meaning weird stuff would happen when you cancel the s-modding process
         if (variant.getNonBuiltInHullmods().contains(spec.getId())) {
-            // in the case that the player cancels the s-mod process
-            // the potential s-mods will become regular mods which must be removed
-            if (!Collections.disjoint(variant.getNonBuiltInHullmods(), addedMods)) {
-                log.info("S-modding cancelled");
-                for (String addedModId : addedMods) {
-                    if (!alreadyInstalledMods.contains(addedModId)) {
-                        variant.removeMod(addedModId);
+            // in the case that the player cancels the s-mod process, or deselects some of the rolled s-mods
+            // those s-mods will become regular mods which must be removed. any other rolls are still pending
+            ArrayList<String> cancelledMods = new ArrayList<>(addedMods);
+            cancelledMods.retainAll(variant.getNonBuiltInHullmods());
+            if (!cancelledMods.isEmpty()) {
+                log.info("S-modding cancelled: " + cancelledMods);
+                for (String cancelledModId : cancelledMods) {
+                    if (!alreadyInstalledMods.contains(cancelledModId)) {
+                        variant.removeMod(cancelledModId);
                     }
-                    restoreHullMod(addedModId); // fix any changes made earlier
+                    restoreHullMod(cancelledModId); // fix any changes made earlier
                 }
-                addedMods.clear();
-                alreadyInstalledMods.clear();
+                addedMods.removeAll(cancelledMods);
+                alreadyInstalledMods.removeAll(cancelledMods);
                 saveData.put(loadKey, true); // load back the old seed on next attempt
                 //variant.removeMod(spec.getId()); // kind of annoying to have to re-add repeatedly
             }
@@ -444,6 +446,7 @@ public class GachaSMods_randomSMod extends BaseHullMod {
                     || hullModSpec.isHiddenEverywhere()
                     || hullModSpec.hasTag(Tags.HULLMOD_DMOD)
                     || hullModSpec.hasTag(ORIGINAL_NO_BUILD_IN) // can't be built in, e.g. Safety Overrides
+                    || hullModSpec.getEffect().getRequiredItem() != null // uses up an item, e.g. Shrouded Mantle
                     || (onlyKnown && !Global.getSector().getPlayerFaction().knowsHullMod(hullModId))
                     || BLACKLISTED_HULLMODS.contains(hullModId) // blacklisted
                     || GachaSMods_SwapListener.SWAPPED_OUT.contains(hullModId) // being swapped out

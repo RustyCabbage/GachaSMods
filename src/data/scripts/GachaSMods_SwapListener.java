@@ -68,8 +68,11 @@ public class GachaSMods_SwapListener implements CharacterStatsRefreshListener, R
                 savedSMods.put(member.getId(), new HashSet<>(variant.getSMods()));
                 continue;
             }
+            Set<String> removed = new LinkedHashSet<>(saved);
+            removed.removeAll(variant.getSMods());
+            SWAPPED_OUT.addAll(removed);
             if (shouldRandomizeSwaps()) {
-                updateSwap(member, variant, saved);
+                updateSwap(member, variant, saved, removed);
             }
             // the roll is over, whether confirmed or cancelled
             if (!GachaSMods_randomSMod.isRollPending() && !variant.getSMods().contains(RANDOM_SMOD_ID)
@@ -79,7 +82,7 @@ public class GachaSMods_SwapListener implements CharacterStatsRefreshListener, R
         }
     }
 
-    private void updateSwap(FleetMemberAPI member, ShipVariantAPI variant, Set<String> saved) {
+    private void updateSwap(FleetMemberAPI member, ShipVariantAPI variant, Set<String> saved, Set<String> removed) {
         // cancelling puts swapped out s-mods back on the lists of s-mods, but not on the list of hullmods
         for (String id : variant.getSMods()) {
             if (!variant.hasHullMod(id)) {
@@ -87,12 +90,9 @@ public class GachaSMods_SwapListener implements CharacterStatsRefreshListener, R
             }
         }
 
-        Set<String> removed = new LinkedHashSet<>(saved);
-        removed.removeAll(variant.getSMods());
         if (removed.isEmpty()) {
             return; // s-mods can only be taken off by a swap (or by {Remove S-Mod}, which adds nothing this would act on)
         }
-        SWAPPED_OUT.addAll(removed);
 
         List<String> picked = new ArrayList<>();
         for (String id : variant.getSMods()) {
