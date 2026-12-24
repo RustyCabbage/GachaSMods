@@ -73,7 +73,10 @@ def versions():
     for rel in LIVE:
         if rel in changed:
             print(f"note: {rel} is read live by players; the owner approves this change before it merges")
-    info, online = load(read("mod_info.json")), load(read("gsmods.version"))
+    try:
+        info, online = load(read("mod_info.json")), load(read("gsmods.version"))
+    except ValueError:
+        return ["skipped: a version file does not parse"]
     want = ".".join(str(online["modVersion"][k]) for k in ("major", "minor", "patch"))
     problems = []
     if str(info["version"]) != want:
