@@ -9,7 +9,6 @@ import com.fs.starfarer.api.campaign.listeners.RefitScreenListener;
 import com.fs.starfarer.api.combat.ShipVariantAPI;
 import com.fs.starfarer.api.fleet.FleetMemberAPI;
 import data.hullmods.GachaSMods_randomSMod;
-import data.hullmods.GachaSMods_removeSMods;
 import org.apache.log4j.Logger;
 
 import java.util.ArrayList;
@@ -42,10 +41,6 @@ public class GachaSMods_SwapListener implements CharacterStatsRefreshListener, R
     // ships that were given {Random S-Mod} by a swap, so that it can be taken off again
     private final Set<String> givenRandomSMod = new HashSet<>();
 
-    private static boolean shouldRandomizeSwaps() {
-        return RANDOMIZE_SMOD_SWAPS && !ALLOW_STANDARD_SMODS && !DISABLE_RANDOM_SMODS;
-    }
-
     @Override
     public void reportAboutToOpenCoreTab(CoreUITabId tab, Object param) {
         savedSMods.clear(); // s-mods may have changed outside the refit screen
@@ -71,7 +66,7 @@ public class GachaSMods_SwapListener implements CharacterStatsRefreshListener, R
             Set<String> removed = new LinkedHashSet<>(saved);
             removed.removeAll(variant.getSMods());
             SWAPPED_OUT.addAll(removed);
-            if (shouldRandomizeSwaps()) {
+            if (RANDOMIZE_SMOD_SWAPS) {
                 updateSwap(member, variant, saved, removed);
             }
             // the roll is over, whether confirmed or cancelled
@@ -91,7 +86,7 @@ public class GachaSMods_SwapListener implements CharacterStatsRefreshListener, R
         }
 
         if (removed.isEmpty()) {
-            return; // s-mods can only be taken off by a swap (or by {Remove S-Mod}, which adds nothing this would act on)
+            return;
         }
 
         List<String> picked = new ArrayList<>();
@@ -122,14 +117,13 @@ public class GachaSMods_SwapListener implements CharacterStatsRefreshListener, R
     public void reportRefreshedCharacterStatEffects() {
     }
 
-    // swaps don't cost story points, so this is what tells the hullmods that their changes were confirmed
+    // swaps don't cost story points, so this is what tells {Random S-Mod} that its roll was confirmed
     @Override
     public void reportFleetMemberVariantSaved(FleetMemberAPI member, MarketAPI dockedAt) {
         ShipVariantAPI variant = member.getVariant();
         savedSMods.put(member.getId(), new HashSet<>(variant.getSMods()));
         SWAPPED_OUT.clear();
         GachaSMods_randomSMod.confirmRoll(member.getId(), variant);
-        GachaSMods_removeSMods.confirmRemoval(member.getId(), variant);
         if (givenRandomSMod.contains(member.getId())) {
             variant.removeMod(RANDOM_SMOD_ID); // the refit screen's own copy is cleaned up on its next refresh
         }

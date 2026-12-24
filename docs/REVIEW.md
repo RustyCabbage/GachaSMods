@@ -4,8 +4,8 @@ For one read-only agent that did not do the work. Give it the diff in a file, th
 
 Check, in this order:
 1. **Crashes:** null ships, variants, markets or specs; hullmod ids that no longer exist; hullmods from other mods.
-2. **Shared state:** a hullmod's cost, tags or hidden flag is changed for the whole game session. Every path, including cancel, closing the screen and reload, must put it back.
-3. **Confirming and cancelling:** story points, credits and bonus XP are right for each, and the no-save-scumming setting still holds.
+2. **Shared state:** a hullmod's tags are changed for the whole game session. Every path, including cancel, closing the screen and reload, must put it back.
+3. **Confirming and cancelling:** story points, credits and bonus XP are right for each, and a cancelled roll comes back the same.
 4. **Game API:** every call exists in the target game version, with the evidence named.
 5. **Saves:** a save made with the previous version still loads.
 6. **Settings:** each option still does what its comment in `data/config/settings.json` says.
