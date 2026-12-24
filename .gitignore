@@ -1,0 +1,19 @@
+# secrets and per-machine settings
+.env
+.env.*
+.private-words
+.claude/settings.local.json
+
+# IDE and build output (the released jar in jars/ is tracked)
+.idea/
+*.iml
+out/
+build/
+__pycache__/
+
+# game files, logs and test evidence never go in this public repo
+starfarer*.jar
+fs.*_obf.jar
+*.log
+captures/
+*.jfr
