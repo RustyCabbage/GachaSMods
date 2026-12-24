@@ -1,6 +1,5 @@
 {
     "GachaSMods":{
-        "randomOverride": "eurobeat",
         "gachaConflict": "Incompatible with ",
         "loadingFailedHeading": "WARNING: Error loading settings.json",
         "attemptingToLoad": "Failed to load setting \"%s\"",
@@ -8,20 +7,13 @@
         "randomPRMode": "PROPORTIONAL MODE",
         "randomPRDesc": "Hullmods are selected with probability of selection proportional to their OP cost.",
         "randomTGMode": "TRUE GACHA MODE",
-        "randomTGDesc": "Hullmods are split into 4 categories (d-mods, cheap mods, standard mods, hidden mods). After a category is selected, a hullmod within that category is selected with uniform probability of selection.",
-        "randomTGRare1Rate": "• D-Mod Rate: ",
-        "randomTGRare2Rate": "• Cheap Hullmod Rate: ",
-        "randomTGRare3Rate": "• Standard Hullmod Rate: ",
-        "randomTGRare4Rate": "• Hidden Hullmod Rate: ",
+        "randomTGDesc": "Hullmods are split into 2 categories (cheap and standard). After a category is selected, a hullmod within that category is selected with uniform probability of selection.",
+        "randomTGCheapRate": "• Cheap Hullmod Rate: ",
+        "randomTGStandardRate": "• Standard Hullmod Rate: ",
         "randomCLMode": "CLASSIC MODE",
         "randomCLDesc": "Hullmods are selected with uniform probability of selection.",
         "removeInapplicable": "Ship has no s-mods",
         "removeBetween": "Will remove between %s and %s s-mods, if possible.",
-        "removeHiddenHeading": "Hidden Hullmods",
-        "removeHiddenSPCost1": "WARNING",
-        "removeHiddenSPCost2": ": Removing hidden hullmods will cost an additional story point per hidden hullmod removed.",
-        "removeHiddenDMods1": "Note",
-        "removeHiddenDMods2": ": built-in d-mods can instead be removed for a credit cost by restoring while docked at a market.",
 		"placeholderSectionHeading": "Blink and you'll miss me",
     }
 }

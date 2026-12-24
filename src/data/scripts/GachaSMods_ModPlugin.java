@@ -7,6 +7,7 @@ import com.fs.starfarer.api.campaign.FactionAPI;
 import com.fs.starfarer.api.campaign.LocationAPI;
 import com.fs.starfarer.api.campaign.econ.MarketAPI;
 import com.fs.starfarer.api.campaign.econ.SubmarketAPI;
+import com.fs.starfarer.api.combat.ShipVariantAPI;
 import com.fs.starfarer.api.fleet.FleetMemberAPI;
 import com.fs.starfarer.api.impl.campaign.ids.Factions;
 import com.fs.starfarer.api.impl.campaign.ids.Tags;
@@ -17,10 +18,9 @@ import org.json.JSONException;
 import org.json.JSONObject;
 
 import java.io.IOException;
+import java.util.ArrayList;
 import java.util.Iterator;
 
-import static data.scripts.GachaSMods_OnlineBlacklist.loadOnlineBlackList;
-import static data.scripts.GachaSMods_OnlineBlacklist.loadOnlineWeightMults;
 import static data.scripts.GachaSMods_Utils.*;
 
 public class GachaSMods_ModPlugin extends BaseModPlugin {
@@ -29,59 +29,42 @@ public class GachaSMods_ModPlugin extends BaseModPlugin {
     public static final String
             SETTINGS_JSON = "data/config/settings.json",
             GREYLIST_JSON = "data/config/greylistedHullmods.json",
-            ONLINE_BLACKLIST_URL = "https://raw.githubusercontent.com/RustyCabbage/GachaSMods/main/data/config/settings.json",
-            ONLINE_GREYLIST_URL = "https://raw.githubusercontent.com/RustyCabbage/GachaSMods/main/data/config/greylistedHullmods.json",
             NO_SAVE_SCUMMING_SETTING = MOD_ID + "_" + "noSaveScumming",
-            USE_ONLINE_BLACKLIST_SETTING = MOD_ID + "_" + "useOnlineBlacklist",
             DISABLE_RANDOM_SMODS_SETTING = MOD_ID + "_" + "disableRandomSMods",
             DISABLE_REMOVE_SMODS_SETTING = MOD_ID + "_" + "disableRemoveSMods",
             ALLOW_STANDARD_SMODS_SETTING = MOD_ID + "_" + "allowStandardSMods",
+            RANDOMIZE_SMOD_SWAPS_SETTING = MOD_ID + "_" + "randomizeSModSwaps",
             SELECTION_MODE_SETTING = MOD_ID + "_" + "selectionMode",
-            TRUE_RANDOM_SETTING = MOD_ID + "_" + "trueRandomMode",
             BLACKLISTED_HULLMODS_ARRAY = MOD_ID + "_" + "blacklistedHullmods",
             GREYLISTED_HULLMODS_ARRAY = MOD_ID + "_" + "greylistedHullmods",
             USE_GREYLIST_SETTING = MOD_ID + "_" + "useGreylist",
             ONLY_KNOWN_HULLMODS_SETTING = MOD_ID + "_" + "onlyKnownHullmods",
-            ONLY_NOT_HIDDEN_HULLMODS_SETTING = MOD_ID + "_" + "onlyNotHiddenHullmods",
-            ONLY_APPLICABLE_HULLMODS_SETTING = MOD_ID + "_" + "onlyApplicableHullmods",
-            RESPECT_NO_BUILD_IN_SETTING = MOD_ID + "_" + "respectNoBuildIn", // also used as a tag
-            PR_INCR_FOR_FREE_OR_HIDDEN_MODS_SETTING = MOD_ID + "_" + PROPORTIONAL_CODE + "_" + "incrForFreeOrHiddenMods",
-            TG_COST_FOR_RARE2_SETTING = MOD_ID + "_" + TRUE_GACHA_CODE + "_" + "costForRare2",
-            TG_RARE1_MULT_SETTING = MOD_ID + "_" + TRUE_GACHA_CODE + "_" + "rare1Mult",
-            TG_RARE2_MULT_SETTING = MOD_ID + "_" + TRUE_GACHA_CODE + "_" + "rare2Mult",
-            TG_RARE3_MULT_SETTING = MOD_ID + "_" + TRUE_GACHA_CODE + "_" + "rare3Mult",
-            TG_RARE4_MULT_SETTING = MOD_ID + "_" + TRUE_GACHA_CODE + "_" + "rare4Mult",
+            ORIGINAL_NO_BUILD_IN = MOD_ID + "_" + "originalNoBuildIn", // tag for hullmods that can't be built in even without this mod
+            PR_INCR_FOR_FREE_MODS_SETTING = MOD_ID + "_" + PROPORTIONAL_CODE + "_" + "incrForFreeMods",
+            TG_COST_FOR_CHEAP_SETTING = MOD_ID + "_" + TRUE_GACHA_CODE + "_" + "costForCheap",
+            TG_CHEAP_MULT_SETTING = MOD_ID + "_" + TRUE_GACHA_CODE + "_" + "cheapMult",
+            TG_STANDARD_MULT_SETTING = MOD_ID + "_" + TRUE_GACHA_CODE + "_" + "standardMult",
             MIN_REMOVED_SMODS_SETTING = MOD_ID + "_" + "minRemovedSMods",
-            MAX_REMOVED_SMODS_SETTING = MOD_ID + "_" + "maxRemovedSMods",
-            CUSTOM_WEIGHTS = MOD_ID + "_" + "weightMult",
-            CUSTOM_WEIGHTS_URL = "https://raw.githubusercontent.com/RustyCabbage/GachaSMods/main/src/data/GachaSMods_customWeights.json",
-            SPECIAL_UPGRADES_MOD_ID = "mayu_specialupgrades",
-            SPECIAL_UPGRADES_CLASS_PREFIX = "data.hullmods.SHUGACHA";
+            MAX_REMOVED_SMODS_SETTING = MOD_ID + "_" + "maxRemovedSMods";
 
     // setting to default values. overwritten on application and game load
     public static boolean
             LOADING_FAILED = true,
             NO_SAVE_SCUMMING = true,
-            USE_ONLINE_BLACKLIST = false,
             DISABLE_RANDOM_SMODS = false,
             DISABLE_REMOVE_SMODS = false,
             ALLOW_STANDARD_SMODS = false,
-            TRUE_RANDOM = false,
+            RANDOMIZE_SMOD_SWAPS = true,
             ONLY_KNOWN_HULLMODS = false,
-            ONLY_NOT_HIDDEN_HULLMODS = true,
-            ONLY_APPLICABLE_HULLMODS = true,
-            RESPECT_NO_BUILD_IN = false,
             USE_GREYLIST = false;
     public static int
-            PR_INCR_FOR_FREE_OR_HIDDEN_MODS = 20,
-            TG_COST_FOR_RARE2 = 3,
+            PR_INCR_FOR_FREE_MODS = 20,
+            TG_COST_FOR_CHEAP = 3,
             MIN_REMOVED_SMODS = 1,
             MAX_REMOVED_SMODS = 3;
     public static float
-            TG_RARE1_MULT = 52.5f,
-            TG_RARE2_MULT = 25f,
-            TG_RARE3_MULT = 15f,
-            TG_RARE4_MULT = 7.5f;
+            TG_CHEAP_MULT = 62.5f,
+            TG_STANDARD_MULT = 37.5f;
     public static String
             attemptingToLoad = "",
             SELECTION_MODE = "CL";
@@ -93,7 +76,7 @@ public class GachaSMods_ModPlugin extends BaseModPlugin {
         loadSettings();
         for (HullModSpecAPI hullModSpec : Global.getSettings().getAllHullModSpecs()) {
             if (hullModSpec.hasTag(Tags.HULLMOD_NO_BUILD_IN)) {
-                hullModSpec.addTag(RESPECT_NO_BUILD_IN_SETTING);
+                hullModSpec.addTag(ORIGINAL_NO_BUILD_IN);
             }
         }
     }
@@ -108,7 +91,7 @@ public class GachaSMods_ModPlugin extends BaseModPlugin {
                     hullModSpec.addTag(Tags.HULLMOD_NO_BUILD_IN);
                 }
             } else {
-                if (hullModSpec.hasTag(Tags.HULLMOD_NO_BUILD_IN) && !hullModSpec.hasTag(RESPECT_NO_BUILD_IN_SETTING)) {
+                if (hullModSpec.hasTag(Tags.HULLMOD_NO_BUILD_IN) && !hullModSpec.hasTag(ORIGINAL_NO_BUILD_IN)) {
                     hullModSpec.getTags().remove(Tags.HULLMOD_NO_BUILD_IN);
                 }
             }
@@ -127,6 +110,8 @@ public class GachaSMods_ModPlugin extends BaseModPlugin {
                 }
             }
         }
+        // transient, so it never ends up in the save
+        Global.getSector().getListenerManager().addListener(new GachaSMods_SwapListener(), true);
         // should these hullmods require a spaceport? there is no Tags.REQUIRES_SPACEPORT, so I am too lazy
     }
 
@@ -149,13 +134,7 @@ public class GachaSMods_ModPlugin extends BaseModPlugin {
                     continue;
                 }
                 for (FleetMemberAPI m : submarket.getCargo().getMothballedShips().getMembersListCopy()) {
-                    Iterator<String> hullMods = m.getVariant().getHullMods().iterator();
-                    while (hullMods.hasNext()) {
-                        String hullModId = hullMods.next();
-                        if (hullModId.startsWith(MOD_ID)) {
-                            hullMods.remove();
-                        }
-                    }
+                    removeModHullMods(m.getVariant());
                 }
             }
         }
@@ -163,18 +142,21 @@ public class GachaSMods_ModPlugin extends BaseModPlugin {
         for (LocationAPI loc : Global.getSector().getAllLocations()) {
             for (CampaignFleetAPI f : loc.getFleets()) {
                 for (FleetMemberAPI m : f.getFleetData().getMembersListCopy()) {
-                    Iterator<String> hullMods = m.getVariant().getHullMods().iterator();
-                    while (hullMods.hasNext()) {
-                        String hullModId = hullMods.next();
-                        if (hullModId.startsWith(MOD_ID)) {
-                            hullMods.remove();
-                        }
-                    }
+                    removeModHullMods(m.getVariant());
                 }
             }
         }
         long tock = System.currentTimeMillis();
         log.info("Time to clean save of hullmods (ms): " + (tock - tick)); //in my test this took 1 ms
+    }
+
+    private static void removeModHullMods(ShipVariantAPI variant) {
+        for (String hullModId : new ArrayList<>(variant.getSMods())) {
+            if (hullModId.startsWith(MOD_ID)) {
+                variant.removePermaMod(hullModId);
+            }
+        }
+        variant.getHullMods().removeIf(hullModId -> hullModId.startsWith(MOD_ID));
     }
 
     /* this is apparently unnecessary
@@ -198,17 +180,6 @@ public class GachaSMods_ModPlugin extends BaseModPlugin {
             log.info("Attempting to load " + attemptingToLoad + ": " + settings.getBoolean(attemptingToLoad));
             NO_SAVE_SCUMMING = settings.getBoolean(attemptingToLoad);
 
-            attemptingToLoad = USE_ONLINE_BLACKLIST_SETTING;
-            log.info("Attempting to load " + attemptingToLoad + ": " + settings.getBoolean(attemptingToLoad));
-            USE_ONLINE_BLACKLIST = settings.getBoolean(attemptingToLoad);
-            // loads the online blacklist if enabled
-            if (USE_ONLINE_BLACKLIST) {
-                log.info("----------------------------------");
-                log.info("---- LOADING ONLINE BLACKLIST ----");
-                log.info("----------------------------------");
-                loadOnlineBlackList(ONLINE_BLACKLIST_URL, BLACKLISTED_HULLMODS_ARRAY, log);
-            }
-
             attemptingToLoad = DISABLE_RANDOM_SMODS_SETTING;
             log.info("Attempting to load " + attemptingToLoad + ": " + settings.getBoolean(attemptingToLoad));
             DISABLE_RANDOM_SMODS = settings.optBoolean(attemptingToLoad, false);
@@ -227,37 +198,25 @@ public class GachaSMods_ModPlugin extends BaseModPlugin {
             log.info("Attempting to load " + attemptingToLoad + ": " + settings.getBoolean(attemptingToLoad));
             ALLOW_STANDARD_SMODS = settings.getBoolean(attemptingToLoad);
 
+            attemptingToLoad = RANDOMIZE_SMOD_SWAPS_SETTING;
+            RANDOMIZE_SMOD_SWAPS = settings.optBoolean(attemptingToLoad, true); // optional, so older settings files still load
+            log.info("Attempting to load " + attemptingToLoad + ": " + RANDOMIZE_SMOD_SWAPS);
+
             attemptingToLoad = SELECTION_MODE_SETTING;
             log.info("Attempting to load " + attemptingToLoad + ": " + settings.getString(attemptingToLoad));
             SELECTION_MODE = settings.getString(attemptingToLoad);
-
-            attemptingToLoad = TRUE_RANDOM_SETTING;
-            log.info("Attempting to load " + attemptingToLoad + ": " + settings.getBoolean(attemptingToLoad));
-            TRUE_RANDOM = settings.getBoolean(attemptingToLoad);
 
             attemptingToLoad = ONLY_KNOWN_HULLMODS_SETTING;
             log.info("Attempting to load " + attemptingToLoad + ": " + settings.getBoolean(attemptingToLoad));
             ONLY_KNOWN_HULLMODS = settings.getBoolean(attemptingToLoad);
 
-            attemptingToLoad = ONLY_NOT_HIDDEN_HULLMODS_SETTING;
-            log.info("Attempting to load " + attemptingToLoad + ": " + settings.getBoolean(attemptingToLoad));
-            ONLY_NOT_HIDDEN_HULLMODS = settings.getBoolean(attemptingToLoad);
-
-            attemptingToLoad = ONLY_APPLICABLE_HULLMODS_SETTING;
-            log.info("Attempting to load " + attemptingToLoad + ": " + settings.getBoolean(attemptingToLoad));
-            ONLY_APPLICABLE_HULLMODS = settings.getBoolean(attemptingToLoad);
-
-            attemptingToLoad = RESPECT_NO_BUILD_IN_SETTING;
-            log.info("Attempting to load " + attemptingToLoad + ": " + settings.getBoolean(attemptingToLoad));
-            RESPECT_NO_BUILD_IN = settings.getBoolean(attemptingToLoad);
-
-            attemptingToLoad = PR_INCR_FOR_FREE_OR_HIDDEN_MODS_SETTING;
+            attemptingToLoad = PR_INCR_FOR_FREE_MODS_SETTING;
             log.info("Attempting to load " + attemptingToLoad + ": " + settings.getInt(attemptingToLoad));
-            PR_INCR_FOR_FREE_OR_HIDDEN_MODS = settings.getInt(attemptingToLoad);
+            PR_INCR_FOR_FREE_MODS = settings.getInt(attemptingToLoad);
 
-            attemptingToLoad = TG_COST_FOR_RARE2_SETTING;
+            attemptingToLoad = TG_COST_FOR_CHEAP_SETTING;
             log.info("Attempting to load " + attemptingToLoad + ": " + settings.getInt(attemptingToLoad));
-            TG_COST_FOR_RARE2 = settings.getInt(attemptingToLoad);
+            TG_COST_FOR_CHEAP = settings.getInt(attemptingToLoad);
 
             attemptingToLoad = MIN_REMOVED_SMODS_SETTING;
             log.info("Attempting to load " + attemptingToLoad + ": " + settings.getInt(attemptingToLoad));
@@ -267,21 +226,13 @@ public class GachaSMods_ModPlugin extends BaseModPlugin {
             log.info("Attempting to load " + attemptingToLoad + ": " + settings.getInt(attemptingToLoad));
             MAX_REMOVED_SMODS = settings.getInt(attemptingToLoad);
 
-            attemptingToLoad = TG_RARE1_MULT_SETTING;
+            attemptingToLoad = TG_CHEAP_MULT_SETTING;
             log.info("Attempting to load " + attemptingToLoad + ": " + settings.getDouble(attemptingToLoad));
-            TG_RARE1_MULT = (float) settings.getDouble(attemptingToLoad);
+            TG_CHEAP_MULT = (float) settings.getDouble(attemptingToLoad);
 
-            attemptingToLoad = TG_RARE2_MULT_SETTING;
+            attemptingToLoad = TG_STANDARD_MULT_SETTING;
             log.info("Attempting to load " + attemptingToLoad + ": " + settings.getDouble(attemptingToLoad));
-            TG_RARE2_MULT = (float) settings.getDouble(attemptingToLoad);
-
-            attemptingToLoad = TG_RARE3_MULT_SETTING;
-            log.info("Attempting to load " + attemptingToLoad + ": " + settings.getDouble(attemptingToLoad));
-            TG_RARE3_MULT = (float) settings.getDouble(attemptingToLoad);
-
-            attemptingToLoad = TG_RARE4_MULT_SETTING;
-            log.info("Attempting to load " + attemptingToLoad + ": " + settings.getDouble(attemptingToLoad));
-            TG_RARE4_MULT = (float) settings.getDouble(attemptingToLoad);
+            TG_STANDARD_MULT = (float) settings.getDouble(attemptingToLoad);
 
             // load blacklisted hullmods
             attemptingToLoad = BLACKLISTED_HULLMODS_ARRAY;
@@ -302,18 +253,6 @@ public class GachaSMods_ModPlugin extends BaseModPlugin {
                 for (int i = 0; i < greylist.length(); i++) {
                     BLACKLISTED_HULLMODS.add((String) greylist.get(i));
                 }
-                if (USE_ONLINE_BLACKLIST) {
-                    log.info("---------------------------------");
-                    log.info("---- LOADING ONLINE GREYLIST ----");
-                    log.info("---------------------------------");
-                    loadOnlineBlackList(ONLINE_GREYLIST_URL, GREYLISTED_HULLMODS_ARRAY, log);
-                }
-            }
-
-            if (Global.getSettings().getModManager().isModEnabled(SPECIAL_UPGRADES_MOD_ID)) {
-                attemptingToLoad = CUSTOM_WEIGHTS;
-                log.info(SPECIAL_UPGRADES_MOD_ID + " detected. Loading custom weights");
-                loadOnlineWeightMults(CUSTOM_WEIGHTS_URL, CUSTOM_WEIGHTS, log);
             }
 
             LOADING_FAILED = false;
