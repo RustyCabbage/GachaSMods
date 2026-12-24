@@ -1,9 +1,9 @@
 # Claude instructions: Gacha S-Mods
 
-A Starsector mod in Java, about 1,500 lines. `README.md` describes it for players. Pending and past changes: `docs/change-log.md`.
+A Starsector mod in Java, about 500 lines. `README.md` describes it for players. Pending and past changes: `docs/change-log.md`.
 
 ## Where things are
-- `src/data/hullmods/`: the two hullmods, Random S-Mod and Remove S-Mod, plus their helpers.
+- `src/data/hullmods/`: the Random S-Mod hullmod.
 - `src/data/scripts/`: settings loading, s-mod swaps for credits (`GachaSMods_SwapListener`), shared helpers.
 - `data/`: the game's config, hullmod table and text. `jars/GachaSMods.jar` is the built mod and is tracked.
 
@@ -11,7 +11,7 @@ A Starsector mod in Java, about 1,500 lines. `README.md` describes it for player
 Installed copies of the mod read these files straight from `main`, so a merge reaches players at once, before any release:
 - `gsmods.version` (update checks)
 - `data/config/settings.json` (blacklist)
-- `data/config/greylistedHullmods.json`
+- `data/config/greylistedHullmods.json` (unused since 1.6.0; released versions still fetch it)
 - `src/data/GachaSMods_customWeights.json` (unused since 1.6.0; released versions still fetch it)
 
 A PR that changes any of them stays a draft until the owner approves it. Keep them readable by the last released version of the mod.
