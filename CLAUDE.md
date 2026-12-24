@@ -4,7 +4,7 @@ A Starsector mod in Java, about 1,500 lines. `README.md` describes it for player
 
 ## Where things are
 - `src/data/hullmods/`: the two hullmods, Random S-Mod and Remove S-Mod, plus their helpers.
-- `src/data/scripts/`: settings loading, the online blacklist, shared helpers.
+- `src/data/scripts/`: settings loading, s-mod swaps for credits (`GachaSMods_SwapListener`), shared helpers.
 - `data/`: the game's config, hullmod table and text. `jars/GachaSMods.jar` is the built mod and is tracked.
 
 ## `main` is live for players
@@ -12,7 +12,7 @@ Installed copies of the mod read these files straight from `main`, so a merge re
 - `gsmods.version` (update checks)
 - `data/config/settings.json` (blacklist)
 - `data/config/greylistedHullmods.json`
-- `src/data/GachaSMods_customWeights.json`
+- `src/data/GachaSMods_customWeights.json` (unused since 1.6.0; released versions still fetch it)
 
 A PR that changes any of them stays a draft until the owner approves it. Keep them readable by the last released version of the mod.
 

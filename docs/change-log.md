@@ -3,6 +3,7 @@
 One line per change, newest first. A release moves the lines under "Unreleased" to its version. Versions up to 1.5.2 are described in the GitHub releases.
 
 ## Unreleased
+- 1.6.0 for 0.98.5a, a Lite version: changing s-mods for credits rolls a random s-mod (can be turned off); only hullmods the game lets you s-mod can be rolled; removed the online blacklist, custom weights, True Random mode and hidden or d-mod rolls; the Proportional and True Gacha settings have new names.
 - Project setup for Claude: instructions, shared settings, review checklist and a check command. No change to the mod.
 
 ## After 1.5.2, on `main` but never released
