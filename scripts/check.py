@@ -18,6 +18,8 @@ def git(*args):
     return subprocess.run(["git", *args], cwd=ROOT, capture_output=True, encoding="utf-8", errors="replace").stdout
 
 
+# The released mod cuts each line of these at the first '#', even inside a string
+ONLINE = LIVE[1:]
 TOKEN = re.compile(r'"(?:[^"\\]|\\.)*"|#[^\n]*|[^"#]+|"', re.S)
 
 
@@ -44,12 +46,15 @@ def self_test():
 
 def data_files():
     out = []
-    for rel in git("ls-files").splitlines():
+    for rel in filter(None, git("ls-files", "-z").split("\0")):
         if not (ROOT / rel).is_file():
             continue
         try:
             if rel.endswith((".json", ".version")):
-                load(read(rel))
+                text = read(rel)
+                if rel in ONLINE:
+                    text = "\n".join(line.split("#")[0] for line in text.split("\n"))
+                load(text)
             elif rel.endswith(".csv"):
                 rows = [r for r in csv.reader(read(rel).splitlines(True), strict=True) if r]
                 out += [f"{rel}: row {n} has {len(r)} columns, the header has {len(rows[0])}"
@@ -69,7 +74,7 @@ def data_files():
 
 def versions():
     """mod_info.json may run ahead of gsmods.version until the release that changes the latter."""
-    changed = git("diff", "--name-only", "origin/main...HEAD").split() + git("diff", "--name-only", "HEAD").split()
+    changed = (git("diff", "--name-only", "-z", "origin/main...HEAD") + git("diff", "--name-only", "-z", "HEAD")).split("\0")
     for rel in LIVE:
         if rel in changed:
             print(f"note: {rel} is read live by players; the owner approves this change before it merges")
@@ -101,11 +106,12 @@ def docs():
 
 
 def privacy():
-    done = subprocess.run([sys.executable, "scripts/privacy.py"], cwd=ROOT, capture_output=True, encoding="utf-8")
+    done = subprocess.run([sys.executable, "scripts/privacy.py"], cwd=ROOT, capture_output=True, encoding="utf-8", errors="replace")
     return [] if done.returncode == 0 else ["privacy: " + x for x in (done.stdout + done.stderr).splitlines()]
 
 
 def main():
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     git("config", "core.hooksPath", ".githooks")
     failed = 0
     for step in (self_test, data_files, versions, docs, privacy):

@@ -23,7 +23,7 @@ A PR that changes any of them stays a draft until the owner approves it. Keep th
 - A change to mod behaviour needs an in-game check before it is called done. Say what was seen and what was not tested.
 - Run `python scripts/check.py` before every push. Add one line under "Unreleased" in `docs/change-log.md`.
 - Before merging a code change, run the review in `docs/REVIEW.md`: a fresh agent on Opus 5.6 at low effort that did not do the work. Fix what it finds or say in the PR why not. Small text changes skip it.
-- Nothing personal in files, branch names, commits or PRs: no names of people or computers, emails, paths outside the repo, Claude session or project links, or "Requested by" lines. The account name `RustyCabbage` is fine. Commits use the account's no-reply address and UTC.
+- Nothing personal in files, branch names, commits or PRs: no names of people or computers, emails, paths outside the repo, Claude session or project links, or "Requested by" lines. The account name `RustyCabbage` is fine. Commits use the account's no-reply address. Cloud threads don't load `.claude/settings.json`, so there run `export TZ=UTC` before committing and leave out the session link yourself, even where a default asks for it.
 - One branch and one PR per feature. Merge `main` into the branch before each push. Open the PR as a draft and mark it ready when done.
 - Go ahead without asking: edits, checks, fixing review findings, opening and merging your own PR once checks and review pass.
 - Ask first: releases, forum posts, and changes to the four live files above.
