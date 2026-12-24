@@ -129,7 +129,7 @@ public class GachaSMods_SwapListener implements CharacterStatsRefreshListener, R
         savedSMods.put(member.getId(), new HashSet<>(variant.getSMods()));
         SWAPPED_OUT.clear();
         GachaSMods_randomSMod.confirmRoll(member.getId(), variant);
-        GachaSMods_removeSMods.confirmRemoval(variant);
+        GachaSMods_removeSMods.confirmRemoval(member.getId(), variant);
         if (givenRandomSMod.contains(member.getId())) {
             variant.removeMod(RANDOM_SMOD_ID); // the refit screen's own copy is cleaned up on its next refresh
         }

@@ -31,14 +31,26 @@ public class GachaSMods_removeSMods extends BaseHullMod {
 
     // yeah, yeah they only instantiate once per class blah blah blah
     // they're updated/cleared any time they're used anyways
-    private final ArrayList<String> removedMods = new ArrayList<>(); // cleared every time upon confirm or cancel
     private static final ArrayList<String> originalSMods = new ArrayList<>(); // cleared every time upon confirm or cancel
-    private static boolean confirmed = false; // set when the refit screen saves the variant, cleared once handled
 
     // called when the refit screen saves a variant. does nothing unless that variant has a pending removal
-    public static void confirmRemoval(ShipVariantAPI variant) {
-        if (!originalSMods.isEmpty() && variant.getSMods().contains(PLACEHOLDER_ID + "0")) {
-            confirmed = true;
+    public static void confirmRemoval(String fleetMemberId, ShipVariantAPI variant) {
+        if (originalSMods.isEmpty() || !variant.getSMods().contains(PLACEHOLDER_ID + "0")) {
+            return;
+        }
+        Global.getLogger(GachaSMods_removeSMods.class).info("Confirmed s-mod removal");
+        removePlaceholders(variant); // the refit screen's own copy is cleaned up the next time the ship is created
+        originalSMods.clear();
+        Global.getSettings().getHullModSpec(REMOVE_SMOD_ID).getTags().remove(Tags.HULLMOD_NO_BUILD_IN);
+        // update the seed. we need this because you can undergo the removal process multiple times in a row
+        Global.getSector().getPersistentData().put(SAVED_SEED + "_" + fleetMemberId, new Random().nextLong());
+    }
+
+    private static void removePlaceholders(ShipVariantAPI variant) {
+        for (int i = 0; i <= 10; i++) {
+            variant.removePermaMod(PLACEHOLDER_ID + i);
+            variant.removeMod(PLACEHOLDER_ID + i);
+            restoreHullMod(PLACEHOLDER_ID + i);
         }
     }
 
@@ -136,7 +148,6 @@ public class GachaSMods_removeSMods extends BaseHullMod {
                 String pickId = sModRemovalPicker.pick(random); // can't select seed with pickAndRemove() wtheck (tho I get that it probably makes no sense to do so)
                 sModRemovalPicker.remove(pickId);
                 variant.removePermaMod(pickId);
-                removedMods.add(pickId); // may need to add them back if we cancel, so remember them
                 log.info("Removed " + pickId);
 
                 // we need to add [# removed s-mods] placeholders or else you can't press confirm
@@ -158,45 +169,13 @@ public class GachaSMods_removeSMods extends BaseHullMod {
                     variant.addPermaMod(originalSModId, true);
                     //log.info("Restored and re-added " + originalSModId);
                 }
-                /*
-                for (String removedModId : removedMods) {
-                    variant.addPermaMod(removedModId, true);
-                    log.info("Re-added " + removedModId);
-                }
-
-                 */
-                for (int i = 0; i <= maxSModsToRemove; i++) {
-                    if (variant.hasHullMod(PLACEHOLDER_ID + i)) {
-                        variant.removeMod(PLACEHOLDER_ID + i);
-                        restoreHullMod(PLACEHOLDER_ID + i);
-                        //log.info("Removing hullmod " + PLACEHOLDER_ID + i);
-                    }
-                }
-                removedMods.clear();
+                removePlaceholders(variant);
                 originalSMods.clear();
                 spec.getTags().remove(Tags.HULLMOD_NO_BUILD_IN);
             }
-            // not checked by number of story points, since swapping s-mods costs credits instead
-            if (confirmed) {
-                log.info("Confirmed s-mod removal");
-                confirmed = false;
-
-                // it gets removed upon switching away to another ship, but will remain with any action that checks the variant
-                // (i.e. anything that isn't swapping to another ship or leaving the refit screen)
-                // it's very necessary to remove this mod for save compatibility, so we'll do our best
-                // edit: todo this might not actually be necessary anymore
-                for (int i = 0; i <= maxSModsToRemove; i++) {
-                    variant.removePermaMod(PLACEHOLDER_ID + i);
-                    restoreHullMod(PLACEHOLDER_ID + i);
-                }
-                removedMods.clear();
-                originalSMods.clear();
-                spec.getTags().remove(Tags.HULLMOD_NO_BUILD_IN);
-
-                // update the seed. we need this because you can undergo the removal process multiple times in a row
-                // I don't actually know if this is necessary because changing the number of s-mods will change the picker and stuff but just in case
-                savedSeed = random.nextLong();
-                Global.getSector().getPersistentData().put(seedKey, savedSeed);
+            // the removal was confirmed, and this is the refit screen's copy of the variant
+            if (originalSMods.isEmpty() && variant.getSMods().contains(PLACEHOLDER_ID + "0")) {
+                removePlaceholders(variant);
             }
         }
     }

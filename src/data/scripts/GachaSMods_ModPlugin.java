@@ -7,6 +7,7 @@ import com.fs.starfarer.api.campaign.FactionAPI;
 import com.fs.starfarer.api.campaign.LocationAPI;
 import com.fs.starfarer.api.campaign.econ.MarketAPI;
 import com.fs.starfarer.api.campaign.econ.SubmarketAPI;
+import com.fs.starfarer.api.combat.ShipVariantAPI;
 import com.fs.starfarer.api.fleet.FleetMemberAPI;
 import com.fs.starfarer.api.impl.campaign.ids.Factions;
 import com.fs.starfarer.api.impl.campaign.ids.Tags;
@@ -17,6 +18,7 @@ import org.json.JSONException;
 import org.json.JSONObject;
 
 import java.io.IOException;
+import java.util.ArrayList;
 import java.util.Iterator;
 
 import static data.scripts.GachaSMods_Utils.*;
@@ -132,13 +134,7 @@ public class GachaSMods_ModPlugin extends BaseModPlugin {
                     continue;
                 }
                 for (FleetMemberAPI m : submarket.getCargo().getMothballedShips().getMembersListCopy()) {
-                    Iterator<String> hullMods = m.getVariant().getHullMods().iterator();
-                    while (hullMods.hasNext()) {
-                        String hullModId = hullMods.next();
-                        if (hullModId.startsWith(MOD_ID)) {
-                            hullMods.remove();
-                        }
-                    }
+                    removeModHullMods(m.getVariant());
                 }
             }
         }
@@ -146,18 +142,21 @@ public class GachaSMods_ModPlugin extends BaseModPlugin {
         for (LocationAPI loc : Global.getSector().getAllLocations()) {
             for (CampaignFleetAPI f : loc.getFleets()) {
                 for (FleetMemberAPI m : f.getFleetData().getMembersListCopy()) {
-                    Iterator<String> hullMods = m.getVariant().getHullMods().iterator();
-                    while (hullMods.hasNext()) {
-                        String hullModId = hullMods.next();
-                        if (hullModId.startsWith(MOD_ID)) {
-                            hullMods.remove();
-                        }
-                    }
+                    removeModHullMods(m.getVariant());
                 }
             }
         }
         long tock = System.currentTimeMillis();
         log.info("Time to clean save of hullmods (ms): " + (tock - tick)); //in my test this took 1 ms
+    }
+
+    private static void removeModHullMods(ShipVariantAPI variant) {
+        for (String hullModId : new ArrayList<>(variant.getSMods())) {
+            if (hullModId.startsWith(MOD_ID)) {
+                variant.removePermaMod(hullModId);
+            }
+        }
+        variant.getHullMods().removeIf(hullModId -> hullModId.startsWith(MOD_ID));
     }
 
     /* this is apparently unnecessary
