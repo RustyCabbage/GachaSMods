@@ -38,6 +38,7 @@ public class GachaSMods_RefitListener implements CharacterStatsRefreshListener, 
     private static final Set<String> dialogSMods = new HashSet<>();
     private static int storyPoints;
     private static long bonusXp, deferredBonusXp;
+    private static float credits;
 
     public GachaSMods_RefitListener() {
         editedShip = null; // may be left over from another save
@@ -53,6 +54,7 @@ public class GachaSMods_RefitListener implements CharacterStatsRefreshListener, 
         storyPoints = stats.getStoryPoints();
         bonusXp = stats.getBonusXp();
         deferredBonusXp = stats.getDeferredBonusXp();
+        credits = getCredits();
         if (ship.getVariant() == edited) {
             return;
         }
@@ -70,6 +72,16 @@ public class GachaSMods_RefitListener implements CharacterStatsRefreshListener, 
 
     private static boolean isSwap(ShipVariantAPI variant) {
         return RANDOMIZE_SMOD_SWAPS && dialogSMods.equals(variant.getSMods()) && !getRemoved(variant).isEmpty();
+    }
+
+    // the game takes the credits right before it saves the ship
+    private static boolean isPaidFor(ShipVariantAPI variant) {
+        float cost = Global.getSettings().getFloat("changeSmodsCost_" + variant.getHullSize().name());
+        return credits - getCredits() >= cost * 0.9f; // large amounts of credits are not exact
+    }
+
+    private static float getCredits() {
+        return Global.getSector().getPlayerFleet().getCargo().getCredits().get();
     }
 
     // the new s-mods that a random one should replace
@@ -117,7 +129,7 @@ public class GachaSMods_RefitListener implements CharacterStatsRefreshListener, 
         }
         ShipVariantAPI variant = member.getVariant();
         Set<String> removed = getRemoved(variant);
-        boolean swap = isSwap(variant);
+        boolean swap = isSwap(variant) && isPaidFor(variant);
         List<String> picked = getPicked(variant, swap);
         if (!picked.isEmpty()) {
             Set<String> dropped = swap ? removed : new HashSet<String>();

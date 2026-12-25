@@ -210,19 +210,22 @@ public class GachaSMods_Roller {
         GachaSMods_RefitListener.buildIn(variant, id);
         try {
             member.updateStats();
-            if (member.getFleetData() != null) { // not for modules
+            if (member.getFleetData() != null && member.getFleetData().getMembersListCopy().contains(member)) { // not for modules
                 Global.getSettings().getHullModSpec(id).getEffect().advanceInCampaign(member, 0f);
             }
-            return variant.getSMods().contains(id);
+            if (variant.getSMods().contains(id)) {
+                return true;
+            }
         } catch (Throwable t) {
             log.warn("Updating the ship with " + id + " failed", t);
-            variant.removePermaMod(id);
-            if (wasInstalled) {
-                variant.addMod(id);
-            }
-            member.updateStats();
-            return false;
         }
+        variant.removePermaMod(id);
+        variant.removeMod(id);
+        if (wasInstalled) {
+            variant.addMod(id);
+        }
+        member.updateStats();
+        return false;
     }
 
     private static long getSeed(String memberId, String seedKey) {
