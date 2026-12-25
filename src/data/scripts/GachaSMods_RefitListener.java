@@ -144,6 +144,9 @@ public class GachaSMods_RefitListener implements CharacterStatsRefreshListener, 
         savedSMods.clear();
         savedSMods.addAll(variant.getSMods());
         takenOff.clear();
+        if (!picked.isEmpty()) {
+            GachaSMods_RefitScreen.redraw();
+        }
     }
 
     private static void takeOff(ShipVariantAPI variant, List<String> picked, Set<String> dropped) {

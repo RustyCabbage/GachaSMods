@@ -4,7 +4,7 @@ A Starsector mod in Java, about 500 lines. `README.md` describes it for players.
 
 ## Where things are
 - `src/data/hullmods/`: the Random S-Mod hullmod.
-- `src/data/scripts/`: settings loading, replacing s-mods when the player confirms (`GachaSMods_RefitListener`), picking and trying out random ones (`GachaSMods_Roller`), shared helpers.
+- `src/data/scripts/`: settings loading, replacing s-mods when the player confirms (`GachaSMods_RefitListener`), picking and trying out random ones (`GachaSMods_Roller`), redrawing the refit screen through reflection (`GachaSMods_RefitScreen`), shared helpers.
 - `data/`: the game's config, hullmod table and text. `jars/GachaSMods.jar` is the built mod and is tracked.
 
 ## `main` is live for players

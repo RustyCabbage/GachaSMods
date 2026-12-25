@@ -3,6 +3,7 @@
 One line per change, newest first. A release moves the lines under "Unreleased" to its version. Versions up to 1.5.2 are described in the GitHub releases.
 
 ## Unreleased
+- 1.6.0 redraws the refit screen after a roll, so it shows the new s-mod right away.
 - 1.6.0 rolls the s-mod only when you confirm, so nothing shows beforehand; covers modules that can be refitted; tries each hullmod on a copy of the ship first and skips ones that break; skips unlearned hullmods that can't be found as loot.
 - 1.6.0 cut down to its core: removed {Remove S-Mod}, the greylist, the Proportional and True Gacha modes (every hullmod is now equally likely), the random bonus XP, and all settings except the swap setting and the blacklist.
 - 1.6.0 for 0.98.5a, a Lite version: changing s-mods for credits rolls a random s-mod (can be turned off); only hullmods the game lets you s-mod can be rolled; removed the online blacklist, custom weights, True Random mode and hidden or d-mod rolls.
