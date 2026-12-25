@@ -1,8 +1,10 @@
 package data.scripts;
 
+import com.fs.starfarer.api.Global;
 import com.fs.starfarer.api.campaign.econ.MarketAPI;
 import com.fs.starfarer.api.campaign.listeners.CharacterStatsRefreshListener;
 import com.fs.starfarer.api.campaign.listeners.RefitScreenListener;
+import com.fs.starfarer.api.characters.MutableCharacterStatsAPI;
 import com.fs.starfarer.api.combat.ShipAPI;
 import com.fs.starfarer.api.combat.ShipVariantAPI;
 import com.fs.starfarer.api.fleet.FleetMemberAPI;
@@ -32,6 +34,10 @@ public class GachaSMods_RefitListener implements CharacterStatsRefreshListener, 
     private static final Set<String> savedSMods = new HashSet<>();
     // swapped out s-mods that were taken off the ship, to be put back if the player changes their mind
     private static final Set<String> takenOff = new HashSet<>();
+    // as of the last click in the dialog. other mods can change s-mods too, and those changes are none of our business
+    private static final Set<String> dialogSMods = new HashSet<>();
+    private static int storyPoints;
+    private static long bonusXp, deferredBonusXp;
 
     public GachaSMods_RefitListener() {
         editedShip = null; // may be left over from another save
@@ -41,6 +47,12 @@ public class GachaSMods_RefitListener implements CharacterStatsRefreshListener, 
     // called when a hullmod dialog opens and after every click in it
     public static void setEdited(ShipAPI ship) {
         editedShip = ship;
+        dialogSMods.clear();
+        dialogSMods.addAll(ship.getVariant().getSMods());
+        MutableCharacterStatsAPI stats = Global.getSector().getPlayerStats();
+        storyPoints = stats.getStoryPoints();
+        bonusXp = stats.getBonusXp();
+        deferredBonusXp = stats.getDeferredBonusXp();
         if (ship.getVariant() == edited) {
             return;
         }
@@ -56,11 +68,15 @@ public class GachaSMods_RefitListener implements CharacterStatsRefreshListener, 
         return removed;
     }
 
+    private static boolean isSwap(ShipVariantAPI variant) {
+        return RANDOMIZE_SMOD_SWAPS && dialogSMods.equals(variant.getSMods()) && !getRemoved(variant).isEmpty();
+    }
+
     // the new s-mods that a random one should replace
     private static List<String> getPicked(ShipVariantAPI variant, boolean swapping) {
         List<String> picked = new ArrayList<>();
         for (String id : variant.getSMods()) {
-            if (!savedSMods.contains(id) && (id.equals(RANDOM_SMOD_ID) || swapping && RANDOMIZE_SMOD_SWAPS)) {
+            if (!savedSMods.contains(id) && (id.equals(RANDOM_SMOD_ID) || swapping)) {
                 picked.add(id);
             }
         }
@@ -71,12 +87,11 @@ public class GachaSMods_RefitListener implements CharacterStatsRefreshListener, 
     // its OP cost could make confirming impossible. it won't be kept, so take it off as soon as something is picked
     @Override
     public void reportAboutToRefreshCharacterStatEffects() {
-        if (edited == null || !RANDOMIZE_SMOD_SWAPS) {
+        if (edited == null) {
             return;
         }
-        Set<String> removed = getRemoved(edited);
-        if (!removed.isEmpty() && !getPicked(edited, true).isEmpty()) {
-            for (String id : removed) {
+        if (isSwap(edited) && !getPicked(edited, true).isEmpty()) {
+            for (String id : getRemoved(edited)) {
                 if (edited.hasHullMod(id)) {
                     edited.removeMod(id);
                     takenOff.add(id);
@@ -102,9 +117,10 @@ public class GachaSMods_RefitListener implements CharacterStatsRefreshListener, 
         }
         ShipVariantAPI variant = member.getVariant();
         Set<String> removed = getRemoved(variant);
-        List<String> picked = getPicked(variant, !removed.isEmpty());
+        boolean swap = isSwap(variant);
+        List<String> picked = getPicked(variant, swap);
         if (!picked.isEmpty()) {
-            Set<String> dropped = RANDOMIZE_SMOD_SWAPS ? removed : new HashSet<String>();
+            Set<String> dropped = swap ? removed : new HashSet<String>();
             takeOff(variant, picked, dropped);
             List<String> rolled = GachaSMods_Roller.roll(member, editedShip, picked, removed);
             // the saved variant is a copy, so the one in the refit screen needs the same changes
@@ -126,6 +142,18 @@ public class GachaSMods_RefitListener implements CharacterStatsRefreshListener, 
             variant.removePermaMod(id);
             variant.addMod(id); // back to the regular hullmod it was
         }
+    }
+
+    // gives back the story point just spent, and takes back the bonus XP that came with it. false if none was spent
+    static boolean refundStoryPoint() {
+        MutableCharacterStatsAPI stats = Global.getSector().getPlayerStats();
+        if (stats.getStoryPoints() >= storyPoints) {
+            return false;
+        }
+        stats.addStoryPoints(1);
+        stats.setBonusXp(bonusXp);
+        stats.setDeferredBonusXp(deferredBonusXp);
+        return true;
     }
 
     static void buildIn(ShipVariantAPI variant, String id) {

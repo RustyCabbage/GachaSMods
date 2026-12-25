@@ -17,6 +17,7 @@ import org.apache.log4j.Logger;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
+import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.Random;
@@ -47,12 +48,16 @@ public class GachaSMods_Roller {
                 rolled.add(id);
                 updateLog(member, pickedId, id);
                 showMessage("Random s-mod: " + Global.getSettings().getHullModSpec(id).getDisplayName());
-            } else if (pickedId.equals(RANDOM_SMOD_ID)) {
-                Global.getSector().getPlayerStats().addStoryPoints(1);
+            } else if (pickedId.equals(RANDOM_SMOD_ID) && GachaSMods_RefitListener.refundStoryPoint()) {
+                removeFromLog(member);
                 showMessage("No s-mod fits this ship, story point refunded");
             } else {
-                GachaSMods_RefitListener.buildIn(variant, pickedId); // paid for, so keep what was picked
-                rolled.add(pickedId);
+                String kept = getFallback(variant, pickedId, excluded);
+                if (kept != null) {
+                    GachaSMods_RefitListener.buildIn(variant, kept);
+                    rolled.add(kept);
+                }
+                showMessage("No random s-mod fits this ship");
             }
         }
         saveData.put(seedKey, random.nextLong());
@@ -60,15 +65,45 @@ public class GachaSMods_Roller {
         return rolled;
     }
 
+    // nothing fits in a swap that was already paid for: keep what was picked, or one of the old s-mods
+    private static String getFallback(ShipVariantAPI variant, String pickedId, Set<String> swappedOut) {
+        if (!pickedId.equals(RANDOM_SMOD_ID)) {
+            return pickedId;
+        }
+        for (String id : swappedOut) {
+            if (!variant.getSMods().contains(id)) {
+                return id;
+            }
+        }
+        return null;
+    }
+
     private static String rollOne(FleetMemberAPI member, ShipAPI editedShip, Set<String> excluded, Random random) {
-        ShipVariantAPI variant = member.getVariant();
-        ShipAPI ship = createShip(variant);
-        boolean canTry = ship != null;
+        // try hullmods on a copy of the ship. some hullmods already on it may not work on a copy, then leave them all out
+        ShipVariantAPI base = member.getVariant().clone();
+        GachaSMods_RefitListener.buildIn(base, RANDOM_SMOD_ID); // does nothing, but shows if a hullmod removes other s-mods
+        ShipAPI ship = createShip(base, member);
+        ShipAPI fitsOn = ship == null ? editedShip : ship;
+        if (ship == null) {
+            for (String id : new ArrayList<>(base.getHullMods())) {
+                if (!id.equals(RANDOM_SMOD_ID) && !base.getHullSpec().getBuiltInMods().contains(id)) {
+                    base.removePermaMod(id);
+                    base.removeMod(id);
+                }
+            }
+            ship = createShip(base, member);
+        }
         WeightedRandomPicker<String> picker = new WeightedRandomPicker<>(random);
-        picker.addAll(getValidHullMods(canTry ? ship : editedShip, excluded));
+        for (String id : getValidHullMods(fitsOn, excluded)) {
+            // without a copy to try them on, only trust the ones from the base game
+            if (!member.getVariant().getPermaMods().contains(id)
+                    && (ship != null || Global.getSettings().getHullModSpec(id).getSourceMod() == null)) {
+                picker.add(id);
+            }
+        }
         while (!picker.isEmpty()) {
             String id = picker.pickAndRemove();
-            if ((!canTry || worksOnCopy(variant, id)) && buildIntoMember(member, id)) {
+            if ((ship == null || worksOnCopy(base, ship.getVariant().getSMods(), member, id)) && buildIntoMember(member, id)) {
                 return id;
             }
             log.warn("Skipped " + id + ", it doesn't work on this ship");
@@ -115,32 +150,36 @@ public class GachaSMods_Roller {
     }
 
     // a separate ship that is never shown or used, with the effects of all its hullmods. null if that isn't possible
-    private static ShipAPI createShip(ShipVariantAPI variant) {
+    private static ShipAPI createShip(ShipVariantAPI variant, FleetMemberAPI member) {
         if (Global.getCombatEngine() == null) {
             return null;
         }
         try {
-            ShipVariantAPI copy = variant.clone();
-            copy.removeMod(RANDOM_SMOD_ID);
-            return Global.getCombatEngine().createFXDrone(copy);
+            ShipAPI ship = Global.getCombatEngine().createFXDrone(variant.clone());
+            ship.setFleetMember(member);
+            ship.setCaptain(member.getCaptain());
+            return ship;
         } catch (Throwable t) {
             log.warn("Could not create a copy of the ship", t);
             return null;
         }
     }
 
-    private static boolean worksOnCopy(ShipVariantAPI variant, String id) {
-        ShipVariantAPI copy = variant.clone();
-        GachaSMods_RefitListener.buildIn(copy, id);
-        ShipAPI ship = createShip(copy);
-        // some hullmods take themselves or others off again
-        if (ship == null || !hasSMods(ship.getVariant(), copy.getSMods())) {
+    // goes through what the game does with a hullmod in the refit screen
+    private static boolean worksOnCopy(ShipVariantAPI base, Collection<String> otherSMods, FleetMemberAPI member, String id) {
+        ShipVariantAPI variant = base.clone();
+        GachaSMods_RefitListener.buildIn(variant, id);
+        ShipAPI ship = createShip(variant, member);
+        if (ship == null) {
             return false;
         }
         try {
             HullModSpecAPI spec = Global.getSettings().getHullModSpec(id);
             HullModEffect effect = spec.getEffect();
             ShipAPI.HullSize size = ship.getHullSize();
+            // again, since the copy only knows its fleet member after it was created
+            effect.applyEffectsAfterShipCreation(ship, id);
+            effect.advanceInCombat(ship, 0.0001f); // the refit screen does this too
             TooltipMakerAPI tooltip = Global.getSettings().createCustom(400f, 400f, null).createUIElement(400f, 400f, false);
             // same calls as the game's own hullmod tooltip
             effect.getUnapplicableReason(ship);
@@ -155,25 +194,26 @@ public class GachaSMods_Roller {
             if (effect.hasSModEffectSection(size, ship, false)) {
                 effect.addSModSection(tooltip, size, ship, 400f, false, false);
             }
-            return true;
+            // some hullmods take themselves or others off again
+            ShipVariantAPI after = ship.getVariant();
+            return after.getSMods().contains(id) && after.getHullMods().contains(id) && after.getSMods().containsAll(otherSMods);
         } catch (Throwable t) {
-            log.warn("The description of " + id + " failed", t);
+            log.warn("Trying " + id + " failed", t);
             return false;
         }
     }
 
-    private static boolean hasSMods(ShipVariantAPI variant, Collection<String> ids) {
-        return variant.getSMods().containsAll(ids) && variant.getHullMods().containsAll(ids);
-    }
-
-    // builds the hullmod into the real ship, and takes it off again if updating the ship's stats with it fails
+    // builds the hullmod into the real ship, and takes it off again if it fails there
     private static boolean buildIntoMember(FleetMemberAPI member, String id) {
         ShipVariantAPI variant = member.getVariant();
         boolean wasInstalled = variant.hasHullMod(id);
         GachaSMods_RefitListener.buildIn(variant, id);
         try {
             member.updateStats();
-            return true;
+            if (member.getFleetData() != null) { // not for modules
+                Global.getSettings().getHullModSpec(id).getEffect().advanceInCampaign(member, 0f);
+            }
+            return variant.getSMods().contains(id);
         } catch (Throwable t) {
             log.warn("Updating the ship with " + id + " failed", t);
             variant.removePermaMod(id);
@@ -202,6 +242,16 @@ public class GachaSMods_Roller {
         for (SModRecord record : PlaythroughLog.getInstance().getSModsInstalled()) {
             if (record.getMember() == member) {
                 Collections.replaceAll(record.getSMods(), oldId, newId);
+            }
+        }
+    }
+
+    private static void removeFromLog(FleetMemberAPI member) {
+        Iterator<SModRecord> records = PlaythroughLog.getInstance().getSModsInstalled().iterator();
+        while (records.hasNext()) {
+            SModRecord record = records.next();
+            if (record.getMember() == member && record.getSMods().contains(RANDOM_SMOD_ID)) {
+                records.remove();
             }
         }
     }
