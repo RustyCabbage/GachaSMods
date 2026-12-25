@@ -72,7 +72,7 @@ public class GachaSMods_ModPlugin extends BaseModPlugin {
         // older versions could leave hullmods in the save that no longer exist
         removeModHullModsFromShips();
         // transient, so it never ends up in the save
-        Global.getSector().getListenerManager().addListener(new GachaSMods_SwapListener(), true);
+        Global.getSector().getListenerManager().addListener(new GachaSMods_RefitListener(), true);
         // should these hullmods require a spaceport? there is no Tags.REQUIRES_SPACEPORT, so I am too lazy
     }
 
@@ -122,6 +122,15 @@ public class GachaSMods_ModPlugin extends BaseModPlugin {
             }
         }
         variant.getHullMods().removeIf(hullModId -> hullModId.startsWith(MOD_ID));
+        if (variant.getStationModules() == null) {
+            return;
+        }
+        for (String slotId : variant.getStationModules().keySet()) {
+            ShipVariantAPI module = variant.getModuleVariant(slotId);
+            if (module != null && !module.isStockVariant()) { // stock variants are shared by all ships and can't be edited
+                removeModHullMods(module);
+            }
+        }
     }
 
     private void loadSettings() {
