@@ -34,11 +34,10 @@ public class GachaSMods_RefitListener implements CharacterStatsRefreshListener, 
     private static final Set<String> savedSMods = new HashSet<>();
     // swapped out s-mods that were taken off the ship, to be put back if the player changes their mind
     private static final Set<String> takenOff = new HashSet<>();
-    // as of the last click in the dialog. other mods can change s-mods too, and those changes are none of our business
+    // as of the last click in the dialog. other mods can add s-mods too, and those are none of our business
     private static final Set<String> dialogSMods = new HashSet<>();
     private static int storyPoints;
     private static long bonusXp, deferredBonusXp;
-    private static float credits;
 
     public GachaSMods_RefitListener() {
         editedShip = null; // may be left over from another save
@@ -54,7 +53,6 @@ public class GachaSMods_RefitListener implements CharacterStatsRefreshListener, 
         storyPoints = stats.getStoryPoints();
         bonusXp = stats.getBonusXp();
         deferredBonusXp = stats.getDeferredBonusXp();
-        credits = getCredits();
         if (ship.getVariant() == edited) {
             return;
         }
@@ -71,24 +69,14 @@ public class GachaSMods_RefitListener implements CharacterStatsRefreshListener, 
     }
 
     private static boolean isSwap(ShipVariantAPI variant) {
-        return RANDOMIZE_SMOD_SWAPS && dialogSMods.equals(variant.getSMods()) && !getRemoved(variant).isEmpty();
-    }
-
-    // the game takes the credits right before it saves the ship
-    private static boolean isPaidFor(ShipVariantAPI variant) {
-        float cost = Global.getSettings().getFloat("changeSmodsCost_" + variant.getHullSize().name());
-        return credits - getCredits() >= cost * 0.9f; // large amounts of credits are not exact
-    }
-
-    private static float getCredits() {
-        return Global.getSector().getPlayerFleet().getCargo().getCredits().get();
+        return RANDOMIZE_SMOD_SWAPS && !getRemoved(variant).isEmpty() && GachaSMods_RefitScreen.isSwapDialogOpen();
     }
 
     // the new s-mods that a random one should replace
     private static List<String> getPicked(ShipVariantAPI variant, boolean swapping) {
         List<String> picked = new ArrayList<>();
         for (String id : variant.getSMods()) {
-            if (!savedSMods.contains(id) && (id.equals(RANDOM_SMOD_ID) || swapping)) {
+            if (!savedSMods.contains(id) && (id.equals(RANDOM_SMOD_ID) || swapping && dialogSMods.contains(id))) {
                 picked.add(id);
             }
         }
@@ -129,7 +117,7 @@ public class GachaSMods_RefitListener implements CharacterStatsRefreshListener, 
         }
         ShipVariantAPI variant = member.getVariant();
         Set<String> removed = getRemoved(variant);
-        boolean swap = isSwap(variant) && isPaidFor(variant);
+        boolean swap = isSwap(variant);
         List<String> picked = getPicked(variant, swap);
         if (!picked.isEmpty()) {
             Set<String> dropped = swap ? removed : new HashSet<String>();
