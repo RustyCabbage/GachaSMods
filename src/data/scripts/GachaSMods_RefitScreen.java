@@ -11,41 +11,65 @@ import java.lang.invoke.MethodType;
 import java.util.List;
 
 /**
- * Makes the refit screen show s-mods that were changed after it saved the ship. The API has no way to do that, so this
- * calls the refit screen's own redraw function by name. If a game update changes it, the screen just isn't redrawn.
+ * The parts of the refit screen that the API doesn't cover, called by name. If a game update changes them, swaps give
+ * what the player picked and the screen isn't redrawn after a roll, but nothing breaks.
  */
 public class GachaSMods_RefitScreen {
 
     private static final Logger log = Global.getLogger(GachaSMods_RefitScreen.class);
 
+    // makes the refit screen show s-mods that were changed after it saved the ship
     static void redraw() {
         try {
-            CampaignUIAPI ui = Global.getSector().getCampaignUI();
-            Object dialog = ui.getCurrentInteractionDialog(); // open when docked, and then it has its own refit screen
-            Object core = dialog == null ? call(ui, "getCore") : call(dialog, "getCoreUI");
-            if (!redraw(call(core, "getCurrentTab"))) {
+            Object screen = find(call(getCore(), "getCurrentTab"), "syncWithCurrentVariant");
+            if (screen == null) {
                 log.warn("Could not find the refit screen to redraw it");
+            } else {
+                call(screen, "syncWithCurrentVariant");
             }
         } catch (Throwable t) {
             log.warn("Could not redraw the refit screen", t);
         }
     }
 
-    // looks through the component and everything inside it
-    private static boolean redraw(Object component) throws Throwable {
-        if (!(component instanceof UIPanelAPI)) {
+    // whether the dialog for changing s-mods for credits is open. it still is when the game saves a confirmed change
+    static boolean isSwapDialogOpen() {
+        try {
+            Object parent = call(getCore(), "getDialogParentForSubDialog");
+            for (Object child : (List<?>) call(parent, "getChildrenCopy")) {
+                if (getMethod(child, "isChangeSmodsMode") != null && (Boolean) call(child, "isChangeSmodsMode")) {
+                    return true;
+                }
+            }
+            log.info("S-mods were removed outside the s-mod change dialog");
+            return false;
+        } catch (Throwable t) {
+            log.warn("Could not check for the s-mod change dialog", t);
             return false;
         }
-        if (getMethod(component, "syncWithCurrentVariant") != null) {
-            call(component, "syncWithCurrentVariant");
-            return true;
+    }
+
+    private static Object getCore() throws Throwable {
+        CampaignUIAPI ui = Global.getSector().getCampaignUI();
+        Object dialog = ui.getCurrentInteractionDialog(); // open when docked, and then it has its own refit screen
+        return dialog == null ? call(ui, "getCore") : call(dialog, "getCoreUI");
+    }
+
+    // the component itself or the first one inside it that has this method, or null
+    private static Object find(Object component, String method) throws Throwable {
+        if (!(component instanceof UIPanelAPI)) {
+            return null;
+        }
+        if (getMethod(component, method) != null) {
+            return component;
         }
         for (Object child : (List<?>) call(component, "getChildrenCopy")) {
-            if (redraw(child)) {
-                return true;
+            Object found = find(child, method);
+            if (found != null) {
+                return found;
             }
         }
-        return false;
+        return null;
     }
 
     private static Object call(Object object, String name) throws Throwable {
