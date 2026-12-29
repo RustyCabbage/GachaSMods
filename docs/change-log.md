@@ -3,7 +3,7 @@
 One line per change, newest first. A release moves the lines under "Unreleased" to its version. Versions up to 1.5.2 are described in the GitHub releases.
 
 ## Unreleased
-- 1.6.0 works with 0.98.5a-RC10, which no longer lets hullmods that can't be built in be picked when changing s-mods for credits: pick {Random S-Mod} there, like when building in. Removed the setting for random swaps, since the game now blocks every other pick.
+- 1.6.0 is for 0.98.5a-RC10, which no longer lets hullmods that can't be built in be picked when changing s-mods for credits: pick {Random S-Mod} there, like when building in. Removed the setting for random swaps, since the game now blocks every other pick.
 - 1.6.0 no longer crashes when a mission's refit screen lists hullmods; {Random S-Mod} is left out there, since it only works in the campaign.
 - 1.6.0 redraws the refit screen after a roll, so it shows the new s-mod right away.
 - 1.6.0 rolls the s-mod only when you confirm, so nothing shows beforehand; covers modules that can be refitted; tries each hullmod on a copy of the ship first and skips ones that break; skips unlearned hullmods that can't be found as loot.

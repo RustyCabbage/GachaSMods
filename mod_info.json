@@ -5,7 +5,7 @@
   "utility":"true",
   "version":"1.6.0",
   "description":"Fixes all design issues with s-modding, 100% guaranteed.",
-  "gameVersion":"0.98.5a-RC8",
+  "gameVersion":"0.98.5a-RC10",
   "jars":["jars/GachaSMods.jar"],
   "modPlugin":"data.scripts.GachaSMods_ModPlugin",
 }

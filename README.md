@@ -5,7 +5,7 @@ Fixes all design issues with s-modding, 92% guaranteed. Ü
 ## What it does
 - Adds {Random S-Mod}, a free hullmod. Build it in and the ship gets a random hullmod as an s-mod instead.
 - Blocks building in any other hullmod. So if you want s-mods, they have to be randomized.
-- Changing s-mods for credits at your own colony with heavy industry works the same way: add {Random S-Mod} to the ship, take out an s-mod and pick {Random S-Mod} for its place. The s-mod you took out is gone.
+- Changing s-mods for credits at your own colony with heavy industry works the same way: add {Random S-Mod} to the ship, take out an s-mod and pick {Random S-Mod} for its place. Swap one at a time: every s-mod you took out is gone from the ship, and you get one random s-mod back.
 - This works for ship modules too, if the ship lets you refit them.
 - Nothing is rolled until you confirm. A message then tells you what you got.
 - Only rolls hullmods the game would normally let you s-mod onto that ship, whether or not you have learned them. Each one is equally likely. Hullmods that use up a special item are left out, and so are ones you haven't learned that can never be found as loot.
