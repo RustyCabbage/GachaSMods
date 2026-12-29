@@ -19,7 +19,6 @@ import java.util.Collection;
 import java.util.Collections;
 import java.util.Iterator;
 import java.util.List;
-import java.util.Map;
 import java.util.Random;
 import java.util.Set;
 
@@ -34,48 +33,29 @@ public class GachaSMods_Roller {
 
     private static final Logger log = Global.getLogger(GachaSMods_Roller.class);
 
-    // builds one random s-mod into the member's variant for each picked hullmod, and returns them
-    static List<String> roll(FleetMemberAPI member, ShipAPI editedShip, List<String> picked, Set<String> excluded) {
-        ShipVariantAPI variant = member.getVariant();
+    // builds a random s-mod into the member's variant and returns it. null if nothing fits and there is none to keep
+    static String roll(FleetMemberAPI member, ShipAPI editedShip, Set<String> swappedOut) {
         // the seed only changes once a roll is confirmed, so reloading a save gives the same s-mod again
-        Map<String, Object> saveData = Global.getSector().getPersistentData();
         String seedKey = SAVED_SEED + "_" + member.getId();
         Random random = new Random(getSeed(member.getId(), seedKey));
-        List<String> rolled = new ArrayList<>();
-        for (String pickedId : picked) {
-            String id = rollOne(member, editedShip, excluded, random);
-            if (id != null) {
-                rolled.add(id);
-                updateLog(member, pickedId, id);
-                showMessage("Random s-mod: " + Global.getSettings().getHullModSpec(id).getDisplayName());
-            } else if (pickedId.equals(RANDOM_SMOD_ID) && GachaSMods_RefitListener.refundStoryPoint()) {
-                removeFromLog(member);
-                showMessage("No s-mod fits this ship, story point refunded");
-            } else {
-                String kept = getFallback(variant, pickedId, excluded);
-                if (kept != null) {
-                    GachaSMods_RefitListener.buildIn(variant, kept);
-                    rolled.add(kept);
-                }
-                showMessage("No random s-mod fits this ship");
+        String id = rollOne(member, editedShip, swappedOut, random);
+        if (id != null) {
+            updateLog(member, id);
+            showMessage("Random s-mod: " + Global.getSettings().getHullModSpec(id).getDisplayName());
+        } else if (GachaSMods_RefitListener.refundStoryPoint()) {
+            removeFromLog(member);
+            showMessage("No s-mod fits this ship, story point refunded");
+        } else {
+            // a swap that was already paid for: keep one of the old s-mods
+            if (!swappedOut.isEmpty()) {
+                id = swappedOut.iterator().next();
+                GachaSMods_RefitListener.buildIn(member.getVariant(), id);
             }
+            showMessage("No random s-mod fits this ship");
         }
-        saveData.put(seedKey, random.nextLong());
-        log.info("Rolled " + rolled + " instead of " + picked);
-        return rolled;
-    }
-
-    // nothing fits in a swap that was already paid for: keep what was picked, or one of the old s-mods
-    private static String getFallback(ShipVariantAPI variant, String pickedId, Set<String> swappedOut) {
-        if (!pickedId.equals(RANDOM_SMOD_ID)) {
-            return pickedId;
-        }
-        for (String id : swappedOut) {
-            if (!variant.getSMods().contains(id)) {
-                return id;
-            }
-        }
-        return null;
+        Global.getSector().getPersistentData().put(seedKey, random.nextLong());
+        log.info("Rolled " + id + ", swapped out: " + swappedOut);
+        return id;
     }
 
     private static String rollOne(FleetMemberAPI member, ShipAPI editedShip, Set<String> excluded, Random random) {
@@ -241,10 +221,10 @@ public class GachaSMods_Roller {
     }
 
     // the game logs what each story point was spent on, and looks it up when that s-mod is swapped out
-    private static void updateLog(FleetMemberAPI member, String oldId, String newId) {
+    private static void updateLog(FleetMemberAPI member, String id) {
         for (SModRecord record : PlaythroughLog.getInstance().getSModsInstalled()) {
             if (record.getMember() == member) {
-                Collections.replaceAll(record.getSMods(), oldId, newId);
+                Collections.replaceAll(record.getSMods(), RANDOM_SMOD_ID, id);
             }
         }
     }
