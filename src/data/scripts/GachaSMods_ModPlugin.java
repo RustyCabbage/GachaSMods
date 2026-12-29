@@ -28,11 +28,8 @@ public class GachaSMods_ModPlugin extends BaseModPlugin {
     // settings in data/config/settings.json
     public static final String
             SETTINGS_JSON = "data/config/settings.json",
-            RANDOMIZE_SMOD_SWAPS_SETTING = MOD_ID + "_" + "randomizeSModSwaps",
             BLACKLISTED_HULLMODS_ARRAY = MOD_ID + "_" + "blacklistedHullmods",
             ORIGINAL_NO_BUILD_IN = MOD_ID + "_" + "originalNoBuildIn"; // tag for hullmods that can't be built in even without this mod
-
-    public static boolean RANDOMIZE_SMOD_SWAPS = true;
 
     private final Logger log = Global.getLogger(GachaSMods_ModPlugin.class);
 
@@ -136,12 +133,11 @@ public class GachaSMods_ModPlugin extends BaseModPlugin {
     private void loadSettings() {
         try {
             JSONObject settings = Global.getSettings().getMergedJSONForMod(SETTINGS_JSON, MOD_ID);
-            RANDOMIZE_SMOD_SWAPS = settings.optBoolean(RANDOMIZE_SMOD_SWAPS_SETTING, true);
             JSONArray array = settings.getJSONArray(BLACKLISTED_HULLMODS_ARRAY);
             for (int i = 0; i < array.length(); i++) {
                 BLACKLISTED_HULLMODS.add(array.getString(i));
             }
-            log.info("Randomize s-mod swaps: " + RANDOMIZE_SMOD_SWAPS + ", blacklisted hullmods: " + BLACKLISTED_HULLMODS);
+            log.info("Blacklisted hullmods: " + BLACKLISTED_HULLMODS);
         } catch (IOException | JSONException e) {
             log.error("Could not load " + MOD_ID + "/" + SETTINGS_JSON, e);
         }

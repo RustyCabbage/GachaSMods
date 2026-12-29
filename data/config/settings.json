@@ -1,10 +1,4 @@
 {
-"GachaSMods_randomizeSModSwaps": true,
-# Boolean. Default `true`.
-# Since 0.98.5a, s-mods can be changed for credits at your own colony with heavy industry.
-# If true, whatever hullmod you pick there is replaced with a random s-mod.
-# If false, the hullmod you pick is the one you get.
-
 	# Tell me whenever you notice a modded hullmod that is either game breaking or causes crashes and I'll update the list.
 	# Alternatively, as a mod author you can either add this same array "GachaSMods_blacklistedHullmods" to your mod
 		# or send me a note with hullmods you'd like to blacklist and I'll update this list with your hullmods.
