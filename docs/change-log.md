@@ -3,6 +3,7 @@
 One line per change, newest first. A release moves the lines under "Unreleased" to its version. Versions up to 1.5.2 are described in the GitHub releases.
 
 ## Unreleased
+- 1.6.0 lets computer fleets and derelicts have s-mods again: every hullmod was marked as one that can't be built in for the whole campaign, and the game skips those when it gives ships s-mods. They are now only marked while the refit screen is open.
 - 1.6.0 takes its hullmods off ships more thoroughly on save and load: also the hidden one that 1.5.2 left built in, which crashed the game when such a ship was stripped, and {Random S-Mod} on ships stored at abandoned stations, which stopped the save from loading once the mod was removed; a ship, fleet or market that can't be read is skipped instead of stopping the game. Not fixed: a 1.5.2 save with {Remove S-Mod} still installed on a ship at an abandoned station doesn't load.
 - 1.6.0 is for 0.98.5a-RC10, which no longer lets hullmods that can't be built in be picked when changing s-mods for credits: pick {Random S-Mod} there, like when building in. Removed the setting for random swaps, since the game now blocks every other pick.
 - 1.6.0 no longer crashes when a mission's refit screen lists hullmods; {Random S-Mod} is left out there, since it only works in the campaign.

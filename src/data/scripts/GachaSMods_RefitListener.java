@@ -41,6 +41,7 @@ public class GachaSMods_RefitListener implements CharacterStatsRefreshListener, 
 
     // called when a hullmod dialog opens and after every click in it
     public static void setEdited(ShipAPI ship) {
+        GachaSMods_BuildInBlocker.block(); // in case the refit screen opened some other way
         editedShip = ship;
         MutableCharacterStatsAPI stats = Global.getSector().getPlayerStats();
         storyPoints = stats.getStoryPoints();

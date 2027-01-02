@@ -54,12 +54,6 @@ public class GachaSMods_ModPlugin extends BaseModPlugin {
     @Override
     public void onGameLoad(boolean newGame) {
         loadSettings();
-        // block building-in all the other hullmods
-        for (HullModSpecAPI hullModSpec : Global.getSettings().getAllHullModSpecs()) {
-            if (!hullModSpec.getId().startsWith(MOD_ID)) {
-                hullModSpec.addTag(Tags.HULLMOD_NO_BUILD_IN);
-            }
-        }
         // remove hullmods from being known by other factions for save compatibility
         // note that having them be a default hullmod in the .csv avoids it being added to loot tables, I think
         for (FactionAPI faction : Global.getSector().getAllFactions()) {
@@ -80,6 +74,9 @@ public class GachaSMods_ModPlugin extends BaseModPlugin {
         removeModHullModsFromShips();
         // transient, so it never ends up in the save
         Global.getSector().getListenerManager().addListener(new GachaSMods_RefitListener(), true);
+        GachaSMods_BuildInBlocker blocker = new GachaSMods_BuildInBlocker();
+        Global.getSector().getListenerManager().addListener(blocker, true);
+        Global.getSector().addTransientScript(blocker);
         // should these hullmods require a spaceport? there is no Tags.REQUIRES_SPACEPORT, so I am too lazy
     }
 
