@@ -43,10 +43,7 @@ public class GachaSMods_RefitListener implements CharacterStatsRefreshListener, 
     public static void setEdited(ShipAPI ship) {
         GachaSMods_BuildInBlocker.block(); // in case the refit screen opened some other way
         editedShip = ship;
-        MutableCharacterStatsAPI stats = Global.getSector().getPlayerStats();
-        storyPoints = stats.getStoryPoints();
-        bonusXp = stats.getBonusXp();
-        deferredBonusXp = stats.getDeferredBonusXp();
+        rememberStoryPoints();
         if (ship.getVariant() == edited) {
             return;
         }
@@ -54,6 +51,14 @@ public class GachaSMods_RefitListener implements CharacterStatsRefreshListener, 
         savedSMods.clear();
         savedSMods.addAll(edited.getSMods());
         takenOff.clear();
+    }
+
+    // what the player has before spending, for refundStoryPoint()
+    private static void rememberStoryPoints() {
+        MutableCharacterStatsAPI stats = Global.getSector().getPlayerStats();
+        storyPoints = stats.getStoryPoints();
+        bonusXp = stats.getBonusXp();
+        deferredBonusXp = stats.getDeferredBonusXp();
     }
 
     private static Set<String> getRemoved(ShipVariantAPI variant) {
@@ -120,6 +125,7 @@ public class GachaSMods_RefitListener implements CharacterStatsRefreshListener, 
         savedSMods.clear();
         savedSMods.addAll(variant.getSMods());
         takenOff.clear();
+        rememberStoryPoints();
         if (picked) {
             GachaSMods_RefitScreen.redraw();
         }
