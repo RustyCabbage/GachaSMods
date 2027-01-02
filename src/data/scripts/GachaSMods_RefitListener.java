@@ -95,6 +95,13 @@ public class GachaSMods_RefitListener implements CharacterStatsRefreshListener, 
     // called when the player confirms. for a module, the member is a stand-in that the refit screen made for it
     @Override
     public void reportFleetMemberVariantSaved(FleetMemberAPI member, MarketAPI dockedAt) {
+        if (isPicked(member.getVariant())) {
+            // another mod's own window may have built it in, without the game's dialog that passes on what is edited
+            ShipAPI ship = GachaSMods_RefitScreen.getShip();
+            if (ship != null && ship.getVariant() != edited) {
+                setEdited(ship);
+            }
+        }
         if (edited == null || !member.getId().equals(editedShip.getFleetMemberId())) {
             return;
         }
