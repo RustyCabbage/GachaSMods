@@ -2,6 +2,7 @@ package data.scripts;
 
 import com.fs.starfarer.api.Global;
 import com.fs.starfarer.api.campaign.CampaignUIAPI;
+import com.fs.starfarer.api.combat.ShipAPI;
 import com.fs.starfarer.api.ui.UIPanelAPI;
 import org.apache.log4j.Logger;
 
@@ -11,8 +12,9 @@ import java.lang.invoke.MethodType;
 import java.util.List;
 
 /**
- * Redraws the refit screen, which the API doesn't cover, by calling the game's methods by name. If a game update changes
- * them, the screen isn't redrawn after a roll, but nothing breaks.
+ * Redraws the refit screen and finds the ship in it, which the API doesn't cover, by calling the game's methods by name.
+ * If a game update changes them, the screen isn't redrawn after a roll, and {Random S-Mod} isn't replaced when another
+ * mod's own window builds it in, but nothing breaks.
  */
 public class GachaSMods_RefitScreen {
 
@@ -21,7 +23,7 @@ public class GachaSMods_RefitScreen {
     // makes the refit screen show s-mods that were changed after it saved the ship
     static void redraw() {
         try {
-            Object screen = find(call(getCore(), "getCurrentTab"), "syncWithCurrentVariant");
+            Object screen = getScreen();
             if (screen == null) {
                 log.warn("Could not find the refit screen to redraw it");
             } else {
@@ -30,6 +32,21 @@ public class GachaSMods_RefitScreen {
         } catch (Throwable t) {
             log.warn("Could not redraw the refit screen", t);
         }
+    }
+
+    // the ship or module the refit screen shows, or null if that can't be found out
+    static ShipAPI getShip() {
+        try {
+            Object screen = getScreen();
+            return screen == null ? null : (ShipAPI) call(call(screen, "getShipDisplay"), "getShip");
+        } catch (Throwable t) {
+            log.warn("Could not get the ship from the refit screen", t);
+            return null;
+        }
+    }
+
+    private static Object getScreen() throws Throwable {
+        return find(call(getCore(), "getCurrentTab"), "syncWithCurrentVariant");
     }
 
     private static Object getCore() throws Throwable {

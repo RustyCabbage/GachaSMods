@@ -41,11 +41,9 @@ public class GachaSMods_RefitListener implements CharacterStatsRefreshListener, 
 
     // called when a hullmod dialog opens and after every click in it
     public static void setEdited(ShipAPI ship) {
+        GachaSMods_BuildInBlocker.block(); // in case the refit screen opened some other way
         editedShip = ship;
-        MutableCharacterStatsAPI stats = Global.getSector().getPlayerStats();
-        storyPoints = stats.getStoryPoints();
-        bonusXp = stats.getBonusXp();
-        deferredBonusXp = stats.getDeferredBonusXp();
+        rememberStoryPoints();
         if (ship.getVariant() == edited) {
             return;
         }
@@ -53,6 +51,14 @@ public class GachaSMods_RefitListener implements CharacterStatsRefreshListener, 
         savedSMods.clear();
         savedSMods.addAll(edited.getSMods());
         takenOff.clear();
+    }
+
+    // what the player has before spending, for refundStoryPoint()
+    private static void rememberStoryPoints() {
+        MutableCharacterStatsAPI stats = Global.getSector().getPlayerStats();
+        storyPoints = stats.getStoryPoints();
+        bonusXp = stats.getBonusXp();
+        deferredBonusXp = stats.getDeferredBonusXp();
     }
 
     private static Set<String> getRemoved(ShipVariantAPI variant) {
@@ -94,6 +100,13 @@ public class GachaSMods_RefitListener implements CharacterStatsRefreshListener, 
     // called when the player confirms. for a module, the member is a stand-in that the refit screen made for it
     @Override
     public void reportFleetMemberVariantSaved(FleetMemberAPI member, MarketAPI dockedAt) {
+        if (isPicked(member.getVariant())) {
+            // another mod's own window may have built it in, without the game's dialog that passes on what is edited
+            ShipAPI ship = GachaSMods_RefitScreen.getShip();
+            if (ship != null && ship.getVariant() != edited) {
+                setEdited(ship);
+            }
+        }
         if (edited == null || !member.getId().equals(editedShip.getFleetMemberId())) {
             return;
         }
@@ -112,6 +125,7 @@ public class GachaSMods_RefitListener implements CharacterStatsRefreshListener, 
         savedSMods.clear();
         savedSMods.addAll(variant.getSMods());
         takenOff.clear();
+        rememberStoryPoints();
         if (picked) {
             GachaSMods_RefitScreen.redraw();
         }
